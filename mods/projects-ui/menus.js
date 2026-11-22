@@ -2,7 +2,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { focused, panes, run, spaces } from "herdr";
-import { ICON, badge, hints, openFromHost, closeSelf, follow, ownerOf, projects, removeDialog, savedOf, send, summary, tilde, worktreeDialog } from "./ui.js";
+import { ICON, badge, hints, openFromHost, closeSelf, findProjects, follow, ownerOf, projects, removeDialog, savedOf, send, summary, tilde, worktreeDialog } from "./ui.js";
 
 const common = {
   close: closeSelf,
@@ -187,7 +187,7 @@ export const views = {
     },
     rows() {
       const f = this.filter.toLowerCase();
-      const list = projects().filter((p) => !f || `${p.name} ${p.folder}`.toLowerCase().includes(f));
+      const list = findProjects(f);
       return [...list.map((p) => ({ p })), { act: "current", label: "Add current space as project", icon: "folder-plus" }, { act: "folder", label: "Add folder…", icon: "plus" }];
     },
     choose(i, alt = false) {

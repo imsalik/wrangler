@@ -12,6 +12,12 @@ const C = () => globalThis.__wranglerProjects ?? null;
 export const lastComposed = () => C()?.composed ?? null;
 export const allProjects = () => C()?.known?.projects ?? [];
 export const projects = () => allProjects().filter((p) => p.id && p.folder);
+/** Projects matching f (lowercase): name starts with it, then name contains it, then only the folder does. */
+export const findProjects = (f) => {
+  if (!f) return projects();
+  const rank = (p) => { const n = p.name.toLowerCase(); return n.startsWith(f) ? 0 : n.includes(f) ? 1 : p.folder.toLowerCase().includes(f) ? 2 : 3; };
+  return projects().map((p) => [rank(p), p]).filter(([r]) => r < 3).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+};
 const peek = (key) => C()?.memo.get(key)?.v;
 /** Agent addresses, most recently focused first (kept by the host). */
 export const mru = () => C()?.mru ?? [];

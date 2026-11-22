@@ -150,12 +150,14 @@ export const views = {
         .when(id === this.here, (el) => el.child(div().flex_none().text_size(10.5).text_color(t.dim).child("here")));
     },
 
-    // Every project to pick from, filtered by name or folder (words in order, like the switcher).
+    // Every project to pick from, filtered by name or folder (words in order, like the switcher), name matches first.
     pickRows() {
       const f = this.pick.filter.trim().toLowerCase();
       const fits = (hay) => f.split(/\s+/).filter(Boolean).every((w) => { let i = 0; for (const c of hay) if (c === w[i]) i++; return i >= w.length; });
-      return [{ id: "all", p: null, name: "All projects" }, { id: "other", p: null, name: "Other (no project)" }, ...this.projs().map((p) => ({ id: p.id, p, name: p.name }))]
-        .filter((r) => !f || fits(`${r.name} ${r.p ? tilde(expand(r.p.folder)) : ""}`.toLowerCase()));
+      const rows = [{ id: "all", p: null, name: "All projects" }, { id: "other", p: null, name: "Other (no project)" }, ...this.projs().map((p) => ({ id: p.id, p, name: p.name }))];
+      if (!f) return rows;
+      return rows.filter((r) => fits(`${r.name} ${r.p ? tilde(expand(r.p.folder)) : ""}`.toLowerCase()))
+        .sort((a, b) => fits(b.name.toLowerCase()) - fits(a.name.toLowerCase()));
     },
 
     pickRow(t, r, on) {

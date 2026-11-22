@@ -2,7 +2,7 @@
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, knownAgents, panes, spaces } from "herdr";
-import { Dropdown, ICON, ago, lastComposed, badge, basesOf, closeSelf, follow, headed, hints, newReq, projects, reqState, send, sendJson, shownSpace, summary, tilde, worktreePath } from "./ui.js";
+import { Dropdown, ICON, ago, lastComposed, badge, basesOf, closeSelf, findProjects, follow, headed, hints, newReq, projects, reqState, send, sendJson, shownSpace, summary, tilde, worktreePath } from "./ui.js";
 import { button, field, ghost, head, note, progress, stepOf } from "./dialog.js";
 
 const leaves = (n) => (n.split ? n.children.flatMap(leaves) : [n.pane]);
@@ -46,7 +46,7 @@ export const views = {
       this.branch.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
       this.proj = new Dropdown(cx, {
         placeholder: "filter projects", max: 7, rowH: 32,
-        items: (f) => [...projects().filter((x) => !f || `${x.name} ${x.folder}`.toLowerCase().includes(f)),
+        items: (f) => [...findProjects(f),
           { action: "add-folder", icon: "folder", label: "Add project…" }, { action: "add", icon: "folder-plus", label: "Add current space as project" }],
         current: () => projects().findIndex((x) => x.id === this.pid),
         pick: (x, cx) => {
