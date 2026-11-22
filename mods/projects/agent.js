@@ -25,33 +25,38 @@ export async function agentRun(key, on = null) {
   return r?.length ? r : [key];
 }
 
-const q = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
-let hook = null, warned = false;
-/** ["--settings", data/projects/claude-settings.json] for Claude launched here (its hook, given the data folder:
- *  hooks/rename-branch.sh renames temp branches); [] on a machine, or when the hook isn't there (one toast says so;
- *  asked again next time). */
-export async function claudeArgs(on = null) {
-  if (on) return [];
-  hook ??= (async () => {
-    const script = `${appHome()}/mods/projects/hooks/rename-branch.sh`;
-    if ((await exec("test", ["-f", script])).code !== 0) throw new Error(`${script} is missing.`);
-    const path = `${dir()}/claude-settings.json`;
-    await exec("mkdir", ["-p", dir()]);
-    const cmd = (s) => [{ hooks: [{ type: "command", command: `bash ${q(s)} ${q(dir())}`, timeout: 5 }] }];
-    const text = JSON.stringify({ hooks: { UserPromptSubmit: cmd(script) } }, null, 2) + "\n";
-    const had = await readTextFile(path);
-    if (had !== text) await writeTextFile(path, text, had);
-    return ["--settings", path];
-  })().catch((e) => {
-    hook = null;
-    if (!warned) {
-      warned = true;
-      notify({ title: "Branch auto-rename is off", body: `Temp branches keep their names: ${String(e?.message ?? e)}`, level: "warning", timeout: 8000 });
-    }
-    return [];
-  });
-  return hook;
+/** Extra args for Claude launched here: none. The branch auto-rename hook is off (kept below, commented out). */
+export async function claudeArgs() {
+  return [];
 }
+
+// const q = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+// let hook = null, warned = false;
+// /** ["--settings", data/projects/claude-settings.json] for Claude launched here (its hook, given the data folder:
+//  *  hooks/rename-branch.sh renames temp branches); [] on a machine, with naming off, or when the hook isn't there (one toast says so;
+//  *  asked again next time). */
+// export async function claudeArgs(on = null) {
+//   if (on || !namingOf(await load()).enabled) return [];
+//   hook ??= (async () => {
+//     const script = `${appHome()}/mods/projects/hooks/rename-branch.sh`;
+//     if ((await exec("test", ["-f", script])).code !== 0) throw new Error(`${script} is missing.`);
+//     const path = `${dir()}/claude-settings.json`;
+//     await exec("mkdir", ["-p", dir()]);
+//     const cmd = (s) => [{ hooks: [{ type: "command", command: `bash ${q(s)} ${q(dir())}`, timeout: 5 }] }];
+//     const text = JSON.stringify({ hooks: { UserPromptSubmit: cmd(script) } }, null, 2) + "\n";
+//     const had = await readTextFile(path);
+//     if (had !== text) await writeTextFile(path, text, had);
+//     return ["--settings", path];
+//   })().catch((e) => {
+//     hook = null;
+//     if (!warned) {
+//       warned = true;
+//       notify({ title: "Branch auto-rename is off", body: `Temp branches keep their names: ${String(e?.message ?? e)}`, level: "warning", timeout: 8000 });
+//     }
+//     return [];
+//   });
+//   return hook;
+// }
 
 const MODES = new Set(["default", "manual", "acceptEdits", "auto", "bypassPermissions", "dontAsk", "plan"]);
 /** Claude's args for a permission mode: bypass skips permissions, other known modes go to --permission-mode, else []. */
