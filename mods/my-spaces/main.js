@@ -1,6 +1,6 @@
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
-// its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
+// its first terminal is in now, its branch and ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
 import { View, div, svg } from "gpui-kit";
@@ -236,10 +236,10 @@ export default class Spaces extends View {
     const out = [];
     const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces, else its ghost row)
     const kidsOf = (repo) => list.filter((x) => x.g?.linked && x.g.repo === repo);
-    const kids = (repo) => {
+    const kids = (repo, lead = null) => {
       const folded = this.repoFolded.has(repo);
       const k = kidsOf(repo).filter((x) => !folded || x.w.active);
-      k.forEach((x, n) => out.push({ ...x, tree: n === k.length - 1 ? "last" : "mid", first: n === 0 }));
+      k.forEach((x, n) => out.push({ ...x, tree: n === k.length - 1 ? "last" : "mid", first: n === 0, lead }));
     };
     const fold = (repo) => ({ repo, count: kidsOf(repo).length, open: !this.repoFolded.has(repo) });
     for (const r of list) {
@@ -254,7 +254,7 @@ export default class Spaces extends View {
       out.push({ ...r, tree: null, fold: first && kidsOf(r.g.repo).length ? fold(r.g.repo) : null });
       if (!first) continue;
       placed.add(r.g.repo);
-      kids(r.g.repo);
+      kids(r.g.repo, r.w.id);
     }
     return out;
   }
@@ -337,16 +337,13 @@ export default class Spaces extends View {
     });
   }
 
-  // Only what's unusual, after the name: "herdr \u00b7 spike \u21912 \u21931". The repo or
-  // branch goes when the name already says it (a worktree is named after its branch),
-  // and master/main go: nearly every space is on one.
-  gitTail(g, tree, name, t) {
+  // After the name: "herdr \u00b7 \u2387 spike \u21912 \u21931". The repo goes when the name already says it.
+  // personal: the branch always shows (main/master too), unless it is the name; a worktree's branch icon takes its repo's color (tint).
+  gitTail(g, tree, name, t, tint) {
     const raw = g.branch ?? "detached";
     const same = (a) => a.toLowerCase() === name.toLowerCase();
-    const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
+    const branch = same(raw) ? "" : raw;
     const repo = tree || same(g.name) ? "" : g.name;
-    // personal: a worktree row shows only ahead/behind; its branch is in the row's tooltip.
-    const where = tree ? "" : [repo, branch].filter(Boolean).join(" \u00b7 ");
     return h_flex()
       .flex_1()
       .min_w(0)
@@ -355,18 +352,24 @@ export default class Spaces extends View {
       .items_center()
       .text_size(11.5)
       .text_color(t.dim)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)))
+      .when(Boolean(repo), (el) => el.child(div().flex_shrink(0).max_w(90).truncate().child(repo)))
+      .when(Boolean(repo && branch), (el) => el.child(div().flex_none().child("\u00b7")))
+      .when(Boolean(branch), (el) => el.child(h_flex().min_w(0).gap(4).items_center()
+        .child(svg("mods/workspace-chrome/branch.svg").size(11).flex_none().text_color(tree ? tint : t.dim))
+        .child(div().min_w(0).truncate().child(branch))))
       .when(g.ahead > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`\u2191${g.ahead}`)))
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree, first, fold }, t) {
+  row({ w, i, g, tree, first, fold, lead }, t) {
     const on = w.active;
     const isHome = !tree && w.name === "~";
     const branch = g?.branch ?? "detached";
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    const leadColor = lead ? colors[lead] : null;
+    const tint = leadColor ? (leadColor.startsWith("#") ? leadColor : (MARK[leadColor] ?? t[leadColor])) : t.accent;
     // personal: plain spaces (no saved project) get a hollow avatar
     const [machine, git] = g ? JSON.parse(g.repo) : [w.machine ?? null, null];
     const isProject = !tree && (git ? projectAt(machine, git.replace(/\/\.git\/?$/, ""), true) : projectAt(machine, place(w, panes()), false));
@@ -427,7 +430,7 @@ export default class Spaces extends View {
             .when(!isProject, (a) => a.border(1).border_color(t.dim).text_color(t.dim))
             .child([...w.name][0]?.toUpperCase() ?? "?")))
           .child(div().flex_shrink(0).max_w(tree ? 190 : 150).truncate().text_color(tree && !on ? t.muted : t.foreground).child(isHome ? "Home" : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(g ? this.gitTail(g, tree, w.name, t, tint) : div().flex_1())
           .when(Boolean(fold), (el) => el.child(this.foldChip(fold, t))),
       );
   }
