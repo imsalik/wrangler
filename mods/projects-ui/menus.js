@@ -124,14 +124,14 @@ export const views = {
       if (this.p.main) return this.popup(t, "projects-space", [
         rename,
         { label: "New worktree", icon: "branch", on: !!o, run: () => worktreeDialog(o.project, null, null, null, o.saved) },
-        { label: "Open worktree", icon: "folder", run: () => openFromHost({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: id, action: "open" } }) },
+        { label: "Open worktree", icon: "folder", run: () => openFromHost({ mod: "my-worktree", kind: "dialog", width: 560, height: 480, props: { space: id, action: "open" } }) },
         ...save,
         ...close,
       ]);
       return this.popup(t, "projects-space", [
         rename,
         { label: "New worktree from this branch", icon: "branch", hint: o?.branch ?? "", on: !!o, run: () => worktreeDialog(o.project, "head", null, o.src, o.saved) },
-        { label: "Remove worktree", icon: "minus", run: () => openFromHost({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { space: id, action: "remove" } }) },
+        { label: "Remove worktree", icon: "minus", run: () => openFromHost({ mod: "my-worktree", kind: "dialog", width: 440, height: 260, props: { space: id, action: "remove" } }) },
         ...save,
         ...close,
       ]);
