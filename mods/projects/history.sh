@@ -16,13 +16,13 @@ live=""
 for s in "$c"/sessions/*.json; do
   [ -f "$s" ] || continue
   pid=${s##*/}
-  [ -d "/proc/${pid%.json}" ] || continue
+  kill -0 "${pid%.json}" 2>/dev/null || continue
   live="$live $(sed -n 's/.*"sessionId": *"\([A-Za-z0-9-]*\)".*/\1/p' "$s")"
 done
 mkdir -p "${cache%/*}"
 [ -f "$cache" ] || : >"$cache"
 new="$cache.$$"
-ls -tl --time-style=+%s -- "$c"/projects/*/*.jsonl 2>/dev/null |
+{ ls -tl --time-style=+%s -- "$c"/projects/*/*.jsonl 2>/dev/null || ls -tl -D %s -- "$c"/projects/*/*.jsonl 2>/dev/null; } |
   awk -v cache="$cache" 'BEGIN { FS = "\t"; while ((getline l < cache) > 0) { split(l, f, "\t"); have[f[1] "\t" f[2]] = l }; FS = " " }
     { id = $7; sub(/.*\//, "", id); sub(/\.jsonl$/, "", id)
       if ((id "\t" $6) in have) print have[id "\t" $6]; else print id "\t" $6 "\t" $7 "\t?\t?" }' |
@@ -44,7 +44,7 @@ hits=-
 if [ "$messages" = 1 ] && [ -n "${words% }" ]; then
   hits="$cache.hits.$$"
   long=$(printf '%s\n' $words | awk 'length > length(l) { l = $0 } END { print l }')
-  awk -F'\t' '$5 != "-" { print $3 }' "$cache" | xargs -d '\n' -r grep -iHF -e "$long" -- 2>/dev/null |
+  awk -F'\t' '$5 != "-" { print $3 }' "$cache" | tr '\n' '\0' | xargs -0 -r grep -iHF -e "$long" -- 2>/dev/null |
     W=$words awk 'index($0, "\"type\":\"user\"") && !index($0, "\"tool_use_id\"") {
       l = tolower($0); n = split(ENVIRON["W"], w, " "); for (i = 1; i <= n; i++) if (!index(l, w[i])) next
       print substr($0, 1, index($0, ":") - 1) }' | uniq >"$hits"
