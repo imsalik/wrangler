@@ -15,14 +15,14 @@
 // projects.branch-name:id|prompt[|model[|timeout]] (toasts the name the rename hook would give a prompt),
 // projects.agent-menu:terminal, projects.agent-copy:terminal|branch|path, projects.agent-delete:terminal (the dialog),
 // projects.wt-delete:terminal[|force] (no dialog; refuses uncommitted changes without force),
-// projects.switch (the agent switcher), projects.switch-last (to the previously focused agent, no UI), projects.peek:terminal / peek-go / peek-close,
+// projects.switch (the agent switcher), projects.goto (the space switcher), projects.wt-open[:spaceId] (the stock Open worktree dialog; no id: the focused space), projects.switch-last (to the previously focused agent, no UI), projects.peek:terminal / peek-go / peek-close,
 // projects.refresh[:folder] (rereads cached checkouts in folder, e.g. after hooks/rename-branch.sh renames a branch).
 // Requests from projects-ui: bases:<json {project, src, req}>, wt-run:<json {project, branch, from, src, req}>,
 // agent-run:<json agent-start's fields + req>, agent-info:terminal|req, wt-delete-run:terminal|force|req.
 
 import { View, div } from "gpui-kit";
 import { agents, closeOverlay, exec, focused, nextCommand, notify, openOverlay, panes, pickFolder, run, spaces, watchFolder } from "herdr";
-import { apply, bases, basesAge, capture, checkedOut, checkout, checkoutAge, composed, knownData, mru, ownerNow, peekBases, peekCheckout, dir, expand, freeId, git, gitr, load, make, owner, place, spaceFor, tilde, track, until, update, used, viaLogin, watchDir, worktree } from "./lib.js";
+import { apply, bases, basesAge, capture, checkedOut, checkout, checkoutAge, composed, knownData, mru, smru, spaceUsed, ownerNow, peekBases, peekCheckout, dir, expand, freeId, git, gitr, load, make, owner, place, spaceFor, tilde, track, until, update, used, viaLogin, watchDir, worktree } from "./lib.js";
 import { agentRun, branchName, claudeArgs, isAgent, lastMode, modeArgs, tempBranch, titleOf } from "./agent.js";
 
 const busy = new Set();
@@ -375,8 +375,10 @@ export default class Projects extends View {
     // Agent focus history for the switcher: checked on focus changes, kept across restarts.
     if (!mru().length) try { for (const a of JSON.parse(localStorage.getItem("mru") ?? "[]").reverse()) used(a); } catch {}
     try { globalThis.__wranglerProjects.composed ??= JSON.parse(localStorage.getItem("composed") ?? "null"); } catch {}
+    if (!smru().length) try { for (const s of JSON.parse(localStorage.getItem("smru") ?? "[]").reverse()) spaceUsed(s); } catch {}
     let last = null;
     cx.timer.every(250, () => {
+      if (spaceUsed(focused()?.space)) localStorage.setItem("smru", JSON.stringify(smru()));
       const now = focusedTerminal();
       if (now === last) return;
       const live = new Set(agents().map((a) => a.address));
@@ -411,6 +413,8 @@ export default class Projects extends View {
     if (name === "pick") run("mod.open", { name: "projects-ui" });
     else if (name === "switch") ui({ view: "switch" }, { kind: "popup", at: "top", offset: 40, width: 680, height: 470 });
     else if (name === "switch-last") switchLast();
+    else if (name === "wt-open" && (key || space)) openOverlay({ mod: "my-worktree", kind: "dialog", width: 560, height: 480, props: { space: key || space, action: "open" } });
+    else if (name === "goto") ui({ view: "goto" }, { kind: "popup", at: "top", offset: 40, width: 700, height: 560 });
     else if (name === "peek" && arg) peek(arg);
     else if (name === "peek-go") peekGo();
     else if (name === "peek-close") { const p = peekOpen(); if (p) closeOverlay(p.overlay); }

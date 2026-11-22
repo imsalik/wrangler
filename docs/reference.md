@@ -11,6 +11,8 @@ Every action is a `projects.*` command, usable in `keys.json` or with `herdr-app
 | `projects.pick` | projects picker |
 | `projects.compose[:id[\|where]]` | New agent dialog; `where` is `local` or `worktree` |
 | `projects.switch` / `projects.switch-last` | agent switcher / flip to the previous agent without the popup |
+| `projects.goto` | space switcher: search spaces by name, worktrees nested under their repo (prefix `o`) |
+| `projects.wt-open[:spaceId]` | Open worktree dialog for a space, default the focused one (prefix `w`) |
 | `projects.peek:terminal` / `projects.peek-go` / `projects.peek-close` | peek at a terminal over the window / go to the peeked one / close the peek |
 | `projects.history[:query[\|messages]]` | past Claude conversations, searching `query` (`messages`: inside your messages; `@x`: the project picker filtered by `x`) |
 | `projects.resume:<json>` | resume a conversation, `{"id", "cwd", "title"?, "home"?}`: `claude --resume` (with the transcript's last `permissionMode`; bypass as `--dangerously-skip-permissions`) in a new tab of the space at `cwd`, or at `home` when `cwd` is gone |

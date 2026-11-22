@@ -21,6 +21,8 @@ export const findProjects = (f) => {
 const peek = (key) => C()?.memo.get(key)?.v;
 /** Agent addresses, most recently focused first (kept by the host). */
 export const mru = () => C()?.mru ?? [];
+/** Space ids, most recently focused first (kept by the host). */
+export const smru = () => C()?.smru ?? [];
 
 export const expand = (p) => (p === "~" || p?.startsWith("~/") ? home() + p.slice(1) : p);
 export const tilde = (p) => (p === home() || p?.startsWith(home() + "/") ? "~" + p.slice(home().length) : p);

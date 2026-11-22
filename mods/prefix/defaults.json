@@ -17,7 +17,7 @@
       {"show": "x", "label": "Close pane", "run": "pane.close"}
     ] },
     { "title": "Spaces", "items": [
-      {"show": "o", "label": "Picker", "bind": {"o": "mod.open:picker", "i": "mod.open:picker", "w": "mod.open:picker"}},
+      {"show": "f", "label": "Picker", "bind": {"f": "mod.open:picker", "i": "mod.open:picker"}},
       {"show": "⇧N", "label": "New space", "bind": {"shift-n": "space.new"}},
       {"show": "⇧W", "label": "Rename space", "bind": {"shift-w": "space.rename"}},
       {"show": "⇧D", "label": "Close space", "bind": {"shift-d": "space.close"}}

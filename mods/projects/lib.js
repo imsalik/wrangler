@@ -22,18 +22,27 @@ export async function watchDir() {
 // from it and watch ver, which goes up on every change. reqs: the state of the overlays' requests (track());
 // headed: a bases' refs with "Current HEAD" first, one array per bases object, for the composer.
 // text: projects.json as last read or written, known: it parsed.
-// mru: agent addresses, most recently focused first (the agent switcher's order).
+// mru: agent addresses, most recently focused first (the agent switcher's order). smru: space ids, the same.
 // composed: the New agent dialog's last start, {agent, mode} (its defaults next time).
 const cache = (globalThis.__wranglerProjects ??= { known: null, memo: new Map() });
 cache.reqs ??= new Map();
 cache.headed ??= new WeakMap();
 cache.ver ??= 0;
 cache.mru ??= [];
+cache.smru ??= [];
 cache.composed ??= null;
 const memo = cache.memo;
 const bump = () => { cache.ver++; };
 
 export const mru = () => cache.mru;
+export const smru = () => cache.smru;
+
+/** Puts space id first in smru (50 kept); false when it already was. */
+export function spaceUsed(id) {
+  if (!id || cache.smru[0] === id) return false;
+  cache.smru = [id, ...cache.smru.filter((x) => x !== id)].slice(0, 50);
+  return true;
+}
 
 /** Remembers a start's agent and Claude's mode (kept in localStorage "composed"), written only when they change. */
 export function composed(o) {

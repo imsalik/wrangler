@@ -2,10 +2,12 @@
   "title": "Projects",
   "items": [
     { "show": "a", "label": "Switch agent", "run": "projects.switch" },
+    { "show": "o", "label": "Go to space", "run": "projects.goto" },
     { "show": "r", "label": "Resume a conversation", "run": "projects.history" },
     { "show": "⇧O", "label": "Projects", "bind": { "shift-o": "projects.pick" } },
     { "show": "⇧A", "label": "New agent", "bind": { "shift-a": "projects.compose" } },
     { "show": "g", "label": "New worktree", "run": "projects.worktree" },
+    { "show": "w", "label": "Open worktree", "run": "projects.wt-open" },
     { "show": "⇧S", "label": "Save layout", "bind": { "shift-s": "projects.save" } }
   ]
 }
