@@ -8,7 +8,7 @@ T3 Code style agent threads for Herdr, built on Herdr's own spaces. Working agen
 
 Left to right, a row on the `canvas` background, no title bar (`"titlebar": "none"`, traffic lights at `[12, 16]`), 1px `border` dividers, terminal padding `[14, 12]`. No theme of its own: it uses the person's theme.
 
-Frosted glass: `"window_blur": true`, `"terminal_opacity": 0`, and root `colors` overrides (catppuccin mocha tones): `canvas` `#1e1e2ecc` carries all the tint, `chrome` `#11111b00` and `background` `#1e1e2e00` add none, `raised` `#ffffff10`, `selected` `#ffffff1a`, `hover` `#ffffff14` are white tints, `muted` `#bac2de` and `dim` `#9399b2` are lifted for contrast. Herdr on macOS adds up alpha where translucent layers stack (herdr-app#1008), so only one layer may be tinted at any spot: nodes leave `background` unset and the pane frame adds `#11111b1a`.
+Frosted glass: `"window_blur": true` and `"terminal_opacity": 0` on the root, so any theme with translucent colors frosts the window and opaque themes look as before. The translucent colors live in theme files (the theme picker overrides layout `colors`), e.g. a catppuccin mocha copy whose `colors` set `canvas` `#262637cc` (`e6` frost, `a6` clear), `chrome` `#11111b00`, `background` `#1e1e2e00`, white tints for `raised` `#ffffff10`, `selected` `#ffffff1a`, `hover` `#ffffff14`, and lifted `muted` `#bac2de`, `dim` `#9399b2`. Herdr on macOS adds up alpha where translucent layers stack (herdr-app#1008), so only the canvas is tinted: nodes leave `background` unset and the pane frame adds `#1e1e2e1a`.
 
 **Sidebar**, 342px (min 44, max 480, not resizable), no background of its own, a column:
 
@@ -27,7 +27,7 @@ Frosted glass: `"window_blur": true`, `"terminal_opacity": 0`, and root `colors`
 
 1. **Tabs**, 42px: the shipped `tabs` mod, drags the window.
 2. **Body**, a row with padding 8 and gap 8:
-   - **Main**: the active tab. Panes have a 30px `pane` header always on top, `#11111b1a` fill, 1px `border` border, 1px `accent` when focused, radius 10, gap 8, `lone: true`.
+   - **Main**: the active tab. Panes have a 30px `pane` header always on top, `#1e1e2e1a` fill, 1px `border` border, 1px `accent` when focused, radius 10, gap 8, `lone: true`.
    - **Panel**, hidden, 499px (min 280, max 900): a stack of `files` and `my-changes`, `my-changes` active.
 3. **Status**, 28px: `workspace-status`.
 4. **Projects host**, 0px: draws nothing.
