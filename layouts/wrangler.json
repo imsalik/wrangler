@@ -20,14 +20,7 @@
           "size": {
             "px": 42
           },
-          "window_drag": true,
-          "background": {
-            "gradient": [
-              "#89b4fa38",
-              "#89b4fa00"
-            ],
-            "angle": 90
-          }
+          "window_drag": true
         },
         {
           "id": "sidebar-lists",
@@ -76,7 +69,6 @@
       },
       "min": 44,
       "max": 480,
-      "background": "chrome",
       "resizable": false
     },
     {
@@ -112,7 +104,7 @@
                     "height": 30,
                     "position": "top"
                   },
-                  "background": "background",
+                  "background": "#11111b1a",
                   "border": {
                     "width": 1,
                     "color": "border"
@@ -192,6 +184,18 @@
     }
   ],
   "background": "canvas",
+  "window_blur": true,
+  "terminal_opacity": 0,
+  "colors": {
+    "canvas": "#1e1e2ecc",
+    "chrome": "#11111b00",
+    "background": "#1e1e2e00",
+    "hover": "#ffffff14",
+    "raised": "#ffffff10",
+    "selected": "#ffffff1a",
+    "muted": "#bac2de",
+    "dim": "#9399b2"
+  },
   "terminal_padding": [
     14,
     12
