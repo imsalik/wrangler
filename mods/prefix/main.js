@@ -121,6 +121,12 @@ export default class Prefix extends View {
     const n = this.lines?.length ?? 0, half = Math.max(1, Math.floor(this.room() / 2));
     if (e.keystroke === "ctrl-d" || e.keystroke === "ctrl-u") return this.scroll(e.keystroke === "ctrl-d" ? half : -half, n), cx.notify();
     const action = st.map[e.keystroke] ?? (e.key_char ? st.map[e.key_char] : undefined);
+    // A focusable mod under the popup takes focus back when it closes, so pane moves land first.
+    if (action?.startsWith("pane.")) {
+      dispatch(action);
+      cx.spawn(async (cx) => { await cx.sleep(80); this.close(); });
+      return;
+    }
     this.close();
     if (action) dispatch(action);
   }

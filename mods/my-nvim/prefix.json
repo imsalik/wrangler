@@ -1,0 +1,29 @@
+{
+  "title": "Neovim",
+  "items": [
+    {
+      "show": "e",
+      "label": "Files + nvim",
+      "run": "mod.open:my-nvim"
+    },
+    {
+      "show": "⇧V",
+      "label": "Toggle nvim, keep tree",
+      "bind": {
+        "shift-v": "my-nvim.nvim"
+      }
+    },
+    {
+      "show": "⇧E",
+      "label": "Jump into tree",
+      "bind": {
+        "shift-e": "my-nvim.reveal"
+      }
+    },
+    {
+      "show": "v",
+      "label": "Agent's files",
+      "run": "my-nvim.pick"
+    }
+  ]
+}

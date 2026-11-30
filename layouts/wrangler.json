@@ -98,7 +98,7 @@
                 "pane": {
                   "header": {
                     "content": {
-                      "mod": "pane"
+                      "mod": "my-nvim-header"
                     },
                     "reveal": "always",
                     "height": 30,
@@ -131,7 +131,7 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "files"
+                        "mod": "my-nvim"
                       }
                     },
                     {
@@ -198,5 +198,18 @@
   "traffic_lights": [
     12,
     16
+  ],
+  "floating": [
+    {
+      "id": "my-nvim-sync",
+      "content": {
+        "mod": "my-nvim",
+        "props": {
+          "role": "sync"
+        }
+      },
+      "edge": "bottom",
+      "align": "end"
+    }
   ]
 }

@@ -1,0 +1,12 @@
+#!/bin/sh
+# herdr-app for herdr-nvim's runtime: its herdr-nvim.* commands go to my-nvim.
+[ -n "${MY_NVIM_LOG:-}" ] && printf '%s\n' "$*" >> "$MY_NVIM_LOG"
+for a in "$@"; do
+  shift
+  case $a in
+    herdr-nvim.*) a="my-nvim.${a#herdr-nvim.}" ;;
+    mod.open:herdr-nvim) a=mod.open:my-nvim ;;
+  esac
+  set -- "$@" "$a"
+done
+exec "${MY_NVIM_APP_BIN:-herdr-app}" "$@"

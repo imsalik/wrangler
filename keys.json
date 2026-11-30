@@ -5,7 +5,10 @@
     "ctrl-shift-g": "projects.compose",
     "ctrl-shift-a": "projects.switch",
     "ctrl-shift-enter": "projects.peek-go",
-    "ctrl-shift-q": "projects.peek-close"
+    "ctrl-shift-q": "projects.peek-close",
+    "cmd-e": "mod.open:my-nvim",
+    "cmd-o": "my-nvim.pick",
+    "cmd-shift-e": "my-nvim.reveal"
   },
   "terminal": {
     "ctrl-alt-a": "send:\u0001"

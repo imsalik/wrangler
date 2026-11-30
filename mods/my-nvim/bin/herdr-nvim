@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs herdr-nvim's installed runtime for my-nvim, with herdr-app calls through ./herdr-app.
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(ls -dt "$HOME"/.local/share/herdr-nvim/app/*/ 2>/dev/null | head -n 1)
+root=${root%/}
+if [ -z "$root" ] || [ ! -x "$root/bin/herdr-nvim" ]; then
+  echo "my-nvim: herdr-nvim's runtime is missing; see wrangler's README (Neovim)" >&2
+  exit 127
+fi
+if [ -z "${MY_NVIM_APP_BIN:-}" ]; then
+  MY_NVIM_APP_BIN=$(command -v herdr-app 2>/dev/null || echo "$HOME/.local/bin/herdr-app")
+fi
+export MY_NVIM_APP_BIN
+export HERDR_NVIM_HOST=app
+export HERDR_NVIM_SELF="$here/herdr-nvim"
+export HERDR_NVIM_PLUGIN_ROOT="$root"
+export HERDR_APP_HOME="${HERDR_APP_HOME:-$(cd "$here/../../.." && pwd)}"
+export HERDR_APP_BIN="$here/herdr-app"
+bin="$root/bin/herdr-nvim"
+# A local build (vim-mode picker) wins: see wrangler's RECIPE.
+[ -x "$HOME/.local/share/my-nvim/herdr-nvim" ] && bin="$HOME/.local/share/my-nvim/herdr-nvim"
+exec "$bin" "$@"
