@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, home, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, home, theme, shared, setShared, watchFolder, window, layout, layoutOptions } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -372,6 +372,7 @@ export default class Spaces extends View {
     const tint = leadColor ? (leadColor.startsWith("#") ? leadColor : (MARK[leadColor] ?? t[leadColor])) : t.accent;
     // personal: plain spaces (no saved project) get a hollow avatar
     const [machine, git] = g ? JSON.parse(g.repo) : [w.machine ?? null, null];
+    const letters = layoutOptions().space_marks !== "color";
     const isProject = !tree && (git ? projectAt(machine, git.replace(/\/\.git\/?$/, ""), true) : projectAt(machine, place(w, panes()), false));
     return v_flex()
       .relative()
@@ -425,10 +426,14 @@ export default class Spaces extends View {
           .items_center()
           .when(Boolean(tree), el => el.pl(27))
           .when(isHome, el => el.child(tile(t.muted, "mods/my-spaces/house.svg")))
-          .when(!tree && !isHome, el => el.child(h_flex().size(18).flex_none().rounded(5).items_center().justify_center().text_size(10.5).font_bold()
+          .when(!tree && !isHome && letters, el => el.child(h_flex().size(18).flex_none().rounded(5).items_center().justify_center().text_size(10.5).font_bold()
             .when(Boolean(isProject), (a) => a.bg(fill).text_color("#ffffff"))
             .when(!isProject, (a) => a.border(1).border_color(t.dim).text_color(t.dim))
             .child([...w.name][0]?.toUpperCase() ?? "?")))
+          // personal: Space marks = Color: a dot in the 18px slot, hollow when not a saved project.
+          .when(!tree && !isHome && !letters, el => el.child(h_flex().size(18).flex_none().items_center().justify_center()
+            .child(div().size(12).rounded(4).when(Boolean(isProject), (a) => a.bg(fill).opacity(on ? 1 : 0.75))
+              .when(!isProject, (a) => a.border(1).border_color(fill)))))
           .child(div().flex_shrink(0).max_w(tree ? 190 : 150).truncate().text_color(tree && !on ? t.muted : t.foreground).child(isHome ? "Home" : w.name))
           .child(g ? this.gitTail(g, tree, w.name, t, tint) : div().flex_1())
           .when(Boolean(fold), (el) => el.child(this.foldChip(fold, t))),
@@ -464,7 +469,7 @@ export default class Spaces extends View {
       changed = true;
     }
     if (changed) setShared("space.colors", kept);
-    return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+    return v_flex().size_full().min_h(0).text_size(13)
       // personal: the header finds a project (picker) and opens the new space / project menu where it was clicked.
       .when(!collapsed, el => el.child(h_flex().h(28).pl(16).pr(12).pt(6).gap(2).items_center().text_size(11.5).font_medium().text_color(t.dim)
         .child(div().flex_1().child("Spaces"))

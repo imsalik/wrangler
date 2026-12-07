@@ -633,7 +633,7 @@ export class Tree {
         this.laidOutAt = now;
         setShared("my-nvim.tree-laid-out", (shared("my-nvim.tree-laid-out") ?? 0) + 1);
       })
-      .bg(t.background).border_1().border_color(focusedNow ? t.accent : t.border).text_color(t.foreground).text_size(13)
+      .border_1().border_color(focusedNow ? t.accent : t.border).text_color(t.foreground).text_size(13)
       // The rows as they are at the press, not as this render saw them.
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, this.rows(), cx))
       .on_mouse_down("left", (_e, cx) => this.pressed(cx))

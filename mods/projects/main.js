@@ -24,6 +24,7 @@ import { View, div } from "gpui-kit";
 import { agents, closeOverlay, exec, focused, nextCommand, notify, openOverlay, panes, pickFolder, run, spaces, watchFolder } from "herdr";
 import { apply, bases, basesAge, capture, checkedOut, checkout, checkoutAge, composed, knownData, mru, smru, spaceUsed, ownerNow, peekBases, peekCheckout, dir, expand, freeId, git, gitr, load, make, owner, place, spaceFor, tilde, track, until, update, used, viaLogin, watchDir, worktree } from "./lib.js";
 import { agentRun, branchName, claudeArgs, isAgent, lastMode, modeArgs, tempBranch, titleOf } from "./agent.js";
+import { applyGlass } from "./glass.js";
 
 const busy = new Set();
 
@@ -481,7 +482,9 @@ export default class Projects extends View {
     try { this.data = await load(); } catch (e) { toast("Couldn't read projects.json", String(e?.message ?? e), "error"); }
   }
 
+  // Reads the theme, the layout and its options, so it runs again when any of them changes.
   render() {
+    applyGlass();
     return div();
   }
 }

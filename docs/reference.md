@@ -138,4 +138,19 @@ The prompt is [`mods/projects/naming-prompt.txt`](../mods/projects/naming-prompt
 
 ## Layout
 
-[`layouts/wrangler.json`](../layouts/wrangler.json) is a copy of Herdr's `main` layout (0.1.7) with `my-spaces` and `my-agents` in the sidebar, `my-changes` in the panel, and a hidden 0px `projects` block that runs the commands. Don't add a second, visible `projects` block: commands would run twice. The edits in `my-spaces`, `my-agents` and `my-changes` are marked `// personal:` so they can be reapplied to newer Herdr versions.
+[`layouts/wrangler.json`](../layouts/wrangler.json) is a copy of Herdr's `main` layout (0.1.20) with `my-spaces` and `my-agents` in the sidebar, `my-tabs` (Herdr's `sheet-tabs`, its active tab filled with the sheet's color) over the panes, `my-nvim-header` (Herdr's `sheet-pane` header plus nvim's Preview / Source) on each pane, `my-nvim` and `my-changes` in the panel, and a hidden 0px `projects` block that runs the commands. Don't add a second, visible `projects` block: commands would run twice. The edits in the copied mods are marked `// personal:` so they can be reapplied to newer Herdr versions.
+
+### Settings > Look
+
+While wrangler is the layout, its card in Settings > Look has these options, saved in `settings.json` under `layouts.wrangler`:
+
+| Option | Values | Does |
+|---|---|---|
+| Glass | Solid, Frost, **Glass**, Clear | How much of the desktop shows through, with any theme: the sidebar and tab strip in the theme's sidebar color, the panes in its terminal color, a little denser. No glass theme needed. |
+| Pane gaps | **Off**, 4, 8, 12 | Off: the tab's panes share one rounded sheet. A gap: each pane and the Files / Changes panel is its own rounded card. |
+| Sidebar button | **Fold to rail**, Hide | What the sidebar button in the brand row does. Hidden, a button at the start of the tab row brings it back. |
+| Space marks | **Letter**, Color | A space's mark in the Spaces list: a colored square with its first letter, or a color square (hollow when it isn't a saved project). |
+| Helpers | **Folded**, Show | Whether an agent's Claude sub-agents start folded in the Agents list. Your own folds stay for the session. |
+| Status bar | **Off**, On | Herdr's status row under the panes: machine, branch and agent count. |
+
+The glass colors come from the theme in use: the `projects` host writes them into the installed `layouts/wrangler.json` (and the theme you picked, as its `theme`) whenever the theme or Glass changes.

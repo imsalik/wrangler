@@ -550,7 +550,7 @@ export default class Changes extends View {
     for (const c of this.comments) if (c.path) counts[c.path] = (counts[c.path] ?? 0) + 1;
     const nfiles = Object.keys(counts).length;
     const empty = this.error || (this.loading && !this.files.length ? "Loading changes…" : !this.root ? "No folder" : !this.files.length ? (scope === "branch" ? "No changes on this branch" : "No uncommitted changes") : null);
-    return v_flex().id("changes").relative().size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13).track_focus(this.handle)
+    return v_flex().id("changes").relative().size_full().min_h(0).rounded(10).overflow_hidden().border_1().border_color(t.border).text_color(t.foreground).text_size(13).track_focus(this.handle)
       .on_mouse_down("left", (e, cx) => { this.shift = Boolean(e.modifiers?.shift); if (this.drag) this.endDrag(cx); if (!this.typing) this.handle.focus(); })
       .on_mouse_move((e, cx) => { if (!this.drag) return; this.sideW = Math.round(Math.min(560, Math.max(140, this.drag.w + e.position.x - this.drag.x))); cx.notify(); })
       .on_mouse_up("left", (_e, cx) => { if (this.drag) this.endDrag(cx); })

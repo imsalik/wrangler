@@ -1,6 +1,6 @@
 // herdr-nvim's pane header: the app's own pane header (pane-base.js, the
-// shipped `mods/pane/main.js` as install found it; a mod can't import
-// another mod's files) with one button on the tab's nvim and its preview:
+// shipped `mods/sheet-pane/main.js`; a mod can't import another mod's files)
+// with one button on the tab's nvim and its preview:
 // - on herdr-nvim's nvim pane, while nvim's file is markdown, an image or an
 //   SVG: Preview (the file rendered in nvim's place);
 // - on the preview pane: Source (nvim back as it was); for an
@@ -57,12 +57,9 @@ export default class Header extends Pane {
   }
 
   // The preview's header names its file, as nvim's does.
-  // (The shipped header's `me()`, if this app's version still has one: the
-  // install copies whatever it ships as pane-base.js.)
-  me() {
-    const p = typeof super.me === "function" ? super.me() : null;
-    const r = p && this.role();
-    return r?.role === "preview" && r.file ? { ...p, title: `Preview · ${basename(r.file)}` } : p;
+  label() {
+    const r = this.role();
+    return r?.role === "preview" && r.file ? `Preview · ${basename(r.file)}` : null;
   }
 
   ctxOf(r) {
@@ -133,9 +130,6 @@ export default class Header extends Pane {
           .pr(8)
           .pl(4)
           .items_center()
-          .bg(t.background)
-          .border_b(1)
-          .border_color(t.border)
           .child(
             div()
               .id(`hn-swap-${props()?.pane}`)

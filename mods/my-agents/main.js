@@ -3,7 +3,8 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, closeOverlay, openOverlay, props, appHome, exec, home, readTextFile, window, layout, notify } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, closeOverlay, openOverlay, props, appHome, exec, home, readTextFile, layout, layoutOptions, notify } from "herdr";
+import { toggleSidebar } from "./sidebar.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -16,13 +17,6 @@ function find(node, id) {
 
 // personal: the rail goes by the sidebar's width, not the shared flag.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
-function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
-}
 
 // personal: project agents titled by project, with a branch line under the task. Projects from the projects mod's projects.json, colored as its + menu does.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -194,7 +188,9 @@ export default class Agents extends View {
     });
   }
 
+  // personal: Claude sub-agents start folded unless the layout's Helpers option says show.
   isFolded(addr, subs) {
+    if (layoutOptions().helpers === "show") return this.folded.has(addr);
     return this.folded.has(addr) || (!this.opened.has(addr) && subs.some((s) => s.t.claude));
   }
 
@@ -746,7 +742,6 @@ export default class Agents extends View {
       .size_full()
       .min_h(0)
       .pb(6)
-      .bg(t.chrome)
       .when(!spacesHidden, (el) => el.border_t(1))
       .border_color(t.border)
       .text_size(13)

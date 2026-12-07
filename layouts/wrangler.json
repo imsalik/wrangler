@@ -1,203 +1,430 @@
 {
   "id": "root",
+  "type": "row",
+  "title": "Wrangler",
   "preview": "layouts/wrangler-preview.svg",
   "cloned_from": {
     "name": "main",
-    "version": "0.1.7"
+    "version": "0.1.20"
   },
-  "type": "row",
+  "options": {
+    "glass": {
+      "kind": "choice",
+      "label": "Glass",
+      "description": "How much of the desktop shows through, in any theme. The panes stay a little denser than the sidebar.",
+      "default": "glass",
+      "choices": [
+        {
+          "value": "solid",
+          "label": "Solid"
+        },
+        {
+          "value": "frost",
+          "label": "Frost"
+        },
+        {
+          "value": "glass",
+          "label": "Glass"
+        },
+        {
+          "value": "clear",
+          "label": "Clear"
+        }
+      ]
+    },
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Space between split panes.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        }
+      ],
+      "set": {
+        "4": {
+          "sheet": {
+            "radius": null,
+            "gap": 4,
+            "divider": null
+          },
+          "main": {
+            "content": {
+              "pane": {
+                "gap": 4,
+                "radius": 11,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                }
+              }
+            }
+          },
+          "panel": {
+            "radius": 11
+          }
+        },
+        "8": {
+          "sheet": {
+            "radius": null,
+            "gap": 8,
+            "divider": null
+          },
+          "main": {
+            "content": {
+              "pane": {
+                "gap": 8,
+                "radius": 11,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                }
+              }
+            }
+          },
+          "panel": {
+            "radius": 11
+          }
+        },
+        "12": {
+          "sheet": {
+            "radius": null,
+            "gap": 12,
+            "divider": null
+          },
+          "main": {
+            "content": {
+              "pane": {
+                "gap": 12,
+                "radius": 11,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                }
+              }
+            }
+          },
+          "panel": {
+            "radius": 11
+          }
+        }
+      }
+    },
+    "sidebar_button": {
+      "kind": "choice",
+      "label": "Sidebar button",
+      "description": "What clicking the sidebar button does.",
+      "default": "rail",
+      "choices": [
+        {
+          "value": "rail",
+          "label": "Fold to rail"
+        },
+        {
+          "value": "hide",
+          "label": "Hide"
+        }
+      ]
+    },
+    "space_marks": {
+      "kind": "choice",
+      "label": "Space marks",
+      "description": "How spaces are marked in the sidebar.",
+      "default": "letter",
+      "choices": [
+        {
+          "value": "color",
+          "label": "Color"
+        },
+        {
+          "value": "letter",
+          "label": "Letter"
+        }
+      ]
+    },
+    "helpers": {
+      "kind": "choice",
+      "label": "Helpers",
+      "description": "How an agent's sub-agents start in the agents list. Your own folds are kept.",
+      "default": "folded",
+      "choices": [
+        {
+          "value": "show",
+          "label": "Show"
+        },
+        {
+          "value": "folded",
+          "label": "Folded"
+        }
+      ]
+    },
+    "status_bar": {
+      "kind": "switch",
+      "label": "Status bar",
+      "description": "A row under the panes with the machine, branch and agent count.",
+      "default": false,
+      "set": {
+        "on": {
+          "status": {
+            "hidden": false
+          }
+        },
+        "off": {
+          "status": {
+            "hidden": true
+          }
+        }
+      }
+    }
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "background": "chrome",
+  "colors": {
+    "canvas": "#00000000",
+    "background": "#00000000"
+  },
+  "window_blur": true,
+  "terminal_opacity": 0,
+  "terminal_padding": [
+    6,
+    18
+  ],
   "children": [
     {
       "id": "sidebar",
       "type": "column",
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "resizable": false,
       "children": [
         {
           "id": "brand",
           "type": "block",
+          "size": {
+            "px": 46
+          },
+          "window_drag": true,
           "content": {
             "mod": "my-chrome"
-          },
-          "size": {
-            "px": 42
-          },
-          "window_drag": true
+          }
         },
         {
           "id": "sidebar-lists",
           "type": "column",
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent",
+            "active": "accent"
+          },
           "children": [
             {
               "id": "spaces",
               "type": "block",
-              "content": {
-                "mod": "my-spaces"
-              },
               "size": {
                 "weight": 0.854
               },
-              "min": 90
+              "min": 90,
+              "content": {
+                "mod": "my-spaces"
+              }
             },
             {
               "id": "agents",
               "type": "block",
-              "content": {
-                "mod": "my-agents"
-              },
               "size": {
                 "weight": 1.546
               },
-              "min": 136
+              "min": 136,
+              "content": {
+                "mod": "my-agents"
+              }
             }
           ]
         },
         {
           "id": "sidebar-footer",
           "type": "block",
-          "content": {
-            "mod": "my-chrome",
-            "props": {
-              "footer": true
-            }
-          },
           "size": {
-            "px": 41
+            "px": 32
+          },
+          "content": {
+            "mod": "sheet-side",
+            "props": {
+              "part": "foot"
+            }
           }
         }
-      ],
-      "size": {
-        "px": 342
-      },
-      "min": 44,
-      "max": 480,
-      "resizable": false
+      ]
     },
     {
       "id": "work",
       "type": "column",
+      "resizable": false,
       "children": [
         {
           "id": "tabs",
           "type": "block",
-          "content": {
-            "mod": "tabs"
-          },
           "size": {
-            "px": 42
+            "px": 46
           },
-          "window_drag": true
+          "window_drag": true,
+          "content": {
+            "mod": "my-tabs"
+          }
         },
         {
           "id": "work-body",
           "type": "row",
+          "resizable": false,
           "children": [
             {
-              "id": "main",
-              "type": "block",
-              "content": {
-                "tab": "active",
-                "pane": {
-                  "header": {
-                    "content": {
-                      "mod": "my-nvim-header"
-                    },
-                    "reveal": "always",
-                    "height": 30,
-                    "position": "top"
-                  },
-                  "background": "#1e1e2e0d",
-                  "border": {
-                    "width": 1,
-                    "color": "border"
-                  },
-                  "focus": {
-                    "width": 1,
-                    "color": "accent"
-                  },
-                  "radius": 10,
-                  "gap": 8,
-                  "lone": true
-                }
-              }
+              "id": "sheet-left-margin",
+              "type": "row",
+              "size": {
+                "px": 8
+              },
+              "hidden": true,
+              "children": []
             },
             {
-              "id": "panel",
-              "type": "column",
+              "id": "sheet",
+              "type": "row",
+              "background": "background",
+              "radius": 11,
+              "divider": {
+                "width": 1,
+                "color": "border"
+              },
               "children": [
                 {
-                  "id": "panel-body",
-                  "type": "stack",
-                  "children": [
-                    {
-                      "id": "files",
-                      "type": "block",
-                      "content": {
-                        "mod": "my-nvim"
-                      }
-                    },
-                    {
-                      "id": "changes",
-                      "type": "block",
-                      "content": {
-                        "mod": "my-changes"
+                  "id": "main",
+                  "type": "block",
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "gap": 1,
+                      "radius": 11,
+                      "border": {
+                        "width": 1,
+                        "color": "#00000000"
+                      },
+                      "focus": {
+                        "width": 1,
+                        "color": "accent"
+                      },
+                      "focus_lone": false,
+                      "lone": true,
+                      "header": {
+                        "content": {
+                          "mod": "my-nvim-header"
+                        },
+                        "program_background": true,
+                        "height": 32
                       }
                     }
-                  ],
-                  "active": "changes"
+                  }
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "hidden": true,
+                  "size": {
+                    "px": 499
+                  },
+                  "min": 280,
+                  "max": 900,
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "active": "changes",
+                      "children": [
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "my-nvim"
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "my-changes"
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
-              ],
+              ]
+            },
+            {
+              "id": "sheet-right-margin",
+              "type": "row",
               "size": {
-                "px": 499
+                "px": 8
               },
-              "min": 280,
-              "max": 900,
-              "hidden": true
+              "children": []
             }
-          ],
-          "padding": 8,
-          "gap": 8
+          ]
+        },
+        {
+          "id": "work-bottom",
+          "type": "row",
+          "size": {
+            "px": 8
+          },
+          "children": []
         },
         {
           "id": "status",
           "type": "block",
+          "size": {
+            "px": 32
+          },
+          "hidden": true,
           "content": {
             "mod": "workspace-status"
-          },
-          "size": {
-            "px": 28
           }
         },
         {
           "id": "projects",
           "type": "block",
+          "size": {
+            "px": 0
+          },
           "content": {
             "mod": "projects",
             "props": {
               "view": "host"
             }
-          },
-          "size": {
-            "px": 0
           }
         }
-      ],
-      "resizable": false
+      ]
     }
-  ],
-  "background": "canvas",
-  "window_blur": true,
-  "terminal_opacity": 0,
-  "terminal_padding": [
-    14,
-    12
-  ],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
-  "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
   ],
   "floating": [
     {

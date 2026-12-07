@@ -24,28 +24,30 @@
   <rect x="9" y="134" width="30" height="3" rx="1.5" fill="#cdd6f4"/>
   <rect x="9" y="141" width="44" height="3" rx="1.5" fill="#f5c2e7"/>
   <rect x="8" y="186" width="30" height="3" rx="1.5" fill="#6c7086"/>
-  <!-- tab pills -->
-  <rect x="86" y="7" width="30" height="12" rx="4" fill="#313244"/>
-  <rect x="91" y="11" width="18" height="4" rx="2" fill="#cdd6f4"/>
-  <rect x="120" y="7" width="30" height="12" rx="4" fill="#181825"/>
-  <rect x="125" y="11" width="16" height="4" rx="2" fill="#6c7086"/>
-  <!-- pane cards -->
-  <rect x="85.5" y="25.5" width="113" height="160" rx="5" fill="#1e1e2e" stroke="#cba6f7"/>
-  <rect x="86" y="26" width="112" height="11" rx="5" fill="#181825"/>
-  <rect x="92" y="30" width="30" height="3" rx="1.5" fill="#a6adc8"/>
-  <rect x="92" y="45" width="60" height="3" rx="1.5" fill="#cba6f7"/>
-  <rect x="92" y="53" width="84" height="3" rx="1.5" fill="#6c7086"/>
-  <rect x="92" y="61" width="72" height="3" rx="1.5" fill="#6c7086"/>
-  <rect x="92" y="69" width="40" height="3" rx="1.5" fill="#a6e3a1"/>
-  <rect x="92" y="77" width="5" height="6" fill="#f5e0dc"/>
-  <rect x="204.5" y="25.5" width="109" height="160" rx="5" fill="#1e1e2e" stroke="#313244"/>
-  <rect x="205" y="26" width="108" height="11" rx="5" fill="#181825"/>
-  <rect x="211" y="30" width="26" height="3" rx="1.5" fill="#a6adc8"/>
-  <rect x="211" y="45" width="44" height="3" rx="1.5" fill="#89b4fa"/>
-  <rect x="211" y="53" width="78" height="3" rx="1.5" fill="#6c7086"/>
-  <rect x="211" y="61" width="64" height="3" rx="1.5" fill="#6c7086"/>
-  <rect x="211" y="69" width="70" height="3" rx="1.5" fill="#6c7086"/>
-  <!-- status bar -->
-  <rect x="79" y="191" width="241" height="9" fill="#181825"/>
-  <rect x="86" y="194" width="34" height="3" rx="1.5" fill="#6c7086"/>
+  <!-- tabs: the active one joins the sheet -->
+  <path d="M86 26 q3 0 3 -3 v-12 q0 -4 4 -4 h28 q4 0 4 4 v12 q0 3 3 3 z" fill="#1e1e2e"/>
+  <rect x="94" y="12" width="5" height="5" rx="1.5" fill="#e3814f"/>
+  <rect x="102" y="13" width="18" height="3" rx="1.5" fill="#cdd6f4"/>
+  <rect x="132" y="13" width="16" height="3" rx="1.5" fill="#6c7086"/>
+  <path d="M157.5 11.5 v6 M154.5 14.5 h6" stroke="#6c7086" stroke-width="1.2" stroke-linecap="round"/>
+  <rect x="268" y="13" width="18" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="292" y="13" width="20" height="3" rx="1.5" fill="#6c7086"/>
+  <!-- sheet: one rounded surface, two panes -->
+  <rect x="84" y="26" width="231" height="168" rx="6" fill="#1e1e2e"/>
+  <rect x="84.5" y="26.5" width="114" height="167" rx="6" fill="none" stroke="#cba6f7"/>
+  <rect x="91" y="32" width="5" height="5" rx="1.5" fill="#e3814f"/>
+  <rect x="99" y="33" width="22" height="3" rx="1.5" fill="#cdd6f4"/>
+  <rect x="124" y="33" width="40" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="91" y="47" width="60" height="3" rx="1.5" fill="#cba6f7"/>
+  <rect x="91" y="55" width="84" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="91" y="63" width="72" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="91" y="71" width="40" height="3" rx="1.5" fill="#a6e3a1"/>
+  <rect x="91" y="79" width="5" height="6" fill="#f5e0dc"/>
+  <rect x="207" y="32" width="5" height="5" rx="1.5" fill="#89b4fa"/>
+  <rect x="215" y="33" width="18" height="3" rx="1.5" fill="#a6adc8"/>
+  <rect x="236" y="33" width="36" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="207" y="47" width="44" height="3" rx="1.5" fill="#89b4fa"/>
+  <rect x="207" y="55" width="78" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="207" y="63" width="64" height="3" rx="1.5" fill="#6c7086"/>
+  <rect x="207" y="71" width="70" height="3" rx="1.5" fill="#6c7086"/>
 </svg>
