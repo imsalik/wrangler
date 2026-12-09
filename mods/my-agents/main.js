@@ -50,7 +50,7 @@ function title(tab, l) {
   const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
   return tab.name === prog && telling ? live : tab.name;
 }
-const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+const RANK = { blocked: 5, done: 4, working: 3, waiting: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
@@ -62,10 +62,10 @@ const SORTS = [
   { id: "grouped", label: "Grouped by project", icon: "layers" },
 ];
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
-const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
-const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
-// personal: priority view keeps Working at the bottom, capped until "more"; everything waiting on you stays on top.
-const BOTTOM = new Set(["sec-2"]);
+const SECTION = { 5: "Needs you", 4: "Done", 3: "Working", 1: "Idle" };
+const SECTION_STATUS = { 5: "blocked", 4: "done", 3: "working" };
+// personal: priority view keeps Working (waiting ones too, after it) at the bottom, capped until "more"; everything waiting on you stays on top.
+const BOTTOM = new Set(["sec-3"]);
 const LIMIT = 3;
 
 // personal: Claude's own sub-agents (Agent tool), listed from Claude's session files by subagents.sh.
@@ -144,6 +144,11 @@ export default class Agents extends View {
     this.subs = new Map();
     // personal: terminal → its Claude session ({status, at: statusUpdatedAt ms, sid}); cache warnings already given.
     this.sessions = new Map();
+    // personal: agent → when Herdr last turned it working (ms).
+    this.workFrom = new Map();
+    // personal: agent → the ended turn last shown done, and the one looked at since.
+    this.shownEnd = new Map();
+    this.seenEnd = new Map();
     this.warned = new Set(JSON.parse(localStorage.getItem("cacheWarned") ?? "[]"));
     // personal: session id → {key: the statusUpdatedAt it was read at, at: its last reply (ms), 0 for none}.
     this.replies = new Map();
@@ -156,14 +161,17 @@ export default class Agents extends View {
     cx.spawn(async (cx) => {
       const r = await exec("sh", [LIST_SUBS(), `${home()}/.claude`]).catch(() => null);
       const out = r?.stdout ?? "";
-      if (out === this.subsOut) { this.reading = false; this.readDone = started; return; }
+      // personal: an ended turn shows as such only after a read newer than its working began: redraw for that.
+      if (out === this.subsOut) { this.reading = false; this.readDone = started; if ([...this.sessions.values()].some((x) => x.ended)) cx.notify(); return; }
       this.subsOut = out;
       const m = new Map();
       this.sessions = new Map();
       for (const line of out.split("\n")) {
         if (line.startsWith("S\t")) {
-          const [, t, status, at, sid] = line.split("\t");
-          if (at) this.sessions.set(t, { status, at: Number(at), sid });
+          const [, t, status, at, sid, ended] = line.split("\t");
+          // personal: busy after its turn ended is idle; key changes when it ends.
+          const done = status === "busy" && ended === "1";
+          if (at) this.sessions.set(t, { status: done ? "idle" : status, at: done ? `${at}e` : Number(at), sid, ended: ended === "1" });
           continue;
         }
         const [t, id, at, ...rest] = line.split("\t");
@@ -182,9 +190,34 @@ export default class Agents extends View {
         const ts = q?.stdout.match(/"timestamp":"([^"]+)"/)?.[1];
         this.replies.set(ss.sid, { key: ss.at, at: ts ? Date.parse(ts) || 0 : 0 });
       }
+      const sids = new Set([...this.sessions.values()].map((x) => x.sid));
+      for (const k of this.replies.keys()) if (!sids.has(k)) this.replies.delete(k);
       this.reading = false;
       this.readDone = started;
       cx.notify();
+    });
+  }
+
+  // personal: Herdr's agents; a Claude session whose turn ended is done (idle once looked at), though Claude reports working
+  // while background work runs. Only a read started after Herdr's working began counts, so a new prompt isn't shown done.
+  agents() {
+    const now = Date.now();
+    const list = agents();
+    for (const m of [this.workFrom, this.shownEnd, this.seenEnd]) {
+      for (const k of m.keys()) if (!list.some((a) => a.address === k && a.status === "working")) m.delete(k);
+    }
+    return list.map((a) => {
+      if (a.status !== "working") return a;
+      if (!this.workFrom.has(a.address)) this.workFrom.set(a.address, now);
+      const s = this.sessions.get(a.address);
+      // A turn seen running starts over: its end is news again, even with the same session status.
+      if (s && !s.ended) { this.shownEnd.delete(a.address); this.seenEnd.delete(a.address); }
+      if (!(s?.ended && this.readDone > this.workFrom.get(a.address) && /claude/i.test(a.app ?? ""))) return a;
+      const key = `${s.sid}|${s.at}`;
+      if (this.seenEnd.get(a.address) === key) return { ...a, status: "idle" };
+      if (a.focused && this.shownEnd.get(a.address) === key) this.seenEnd.set(a.address, key);
+      this.shownEnd.set(a.address, key);
+      return { ...a, status: "done" };
     });
   }
 
@@ -256,10 +289,11 @@ export default class Agents extends View {
   // personal: its cache cooling (amber, minutes left) or cold (red) when Claude's prompt cache is near or past its end.
   badge(t, st, ms, cache, draft, addr) {
     const label = (color, icon, text) => h_flex().flex_none().gap(4).items_center().text_size(11.5).text_color(color).child(icon).child(text);
-    if (st === "working") return label(t.working, svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().spin(900), `Working ${ms == null ? "" : duration(ms)}`.trim());
+    if (st === "working") return label(t.working, svg("mods/my-agents/circle-dashed.svg").size(14).flex_none(), `Working ${ms == null ? "" : duration(ms)}`.trim());
     const pill = (tone, icon, text, tip) => h_flex().id(`cache-${addr}`).h(17).px(6).gap(4).flex_none().items_center().rounded(9)
       .bg(tone + "22").text_size(11).font_medium().text_color(tone).tooltip(tip)
       .child(svg(`mods/my-agents/${icon}.svg`).size(11).flex_none()).child(text);
+    if (st === "waiting") return label(t.muted, svg("mods/my-agents/circle-dot-dashed.svg").size(14).flex_none(), `Waiting ${ms == null ? "" : duration(ms)}`.trim());
     if (draft && st === "idle") return pill(t.muted, "pencil", "draft", "Nothing sent yet");
     const note = cache && cache.left <= this.cache.warn * 60000
       ? cache.left > 0
@@ -349,7 +383,7 @@ export default class Agents extends View {
     const arrived = this.arrived?.address === shown && now - this.arrived.at < 10000 ? this.arrived : null;
     if (arrived && !this.reading && !(this.readAt >= arrived.at)) this.readSubs(cx);
     const opened = arrived && this.readDone >= arrived.at ? shown : null;
-    for (const a of agents()) {
+    for (const a of this.agents()) {
       const c = this.cacheLeft(a);
       if (!c || c.left > warn) continue;
       const key = `${a.address}|${c.at}`;
@@ -451,7 +485,8 @@ export default class Agents extends View {
   // compact: a ! for blocked where a header already says "Needs you".
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
-    if (a.status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+    if (a.status === "working") return svg("mods/my-agents/circle-dashed.svg").size(14).flex_none().text_color(t.working);
+    if (a.status === "waiting") return svg("mods/my-agents/circle-dot-dashed.svg").size(14).flex_none().text_color(t.muted);
     if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
     if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a dot.
@@ -464,7 +499,7 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
-    let list = agents();
+    let list = this.agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const terms = terminals();
     const all = [...terms, ...this.claudeKids(list, terms)];
@@ -473,7 +508,13 @@ export default class Agents extends View {
     this.track(list, now);
     this.hold(list);
     const byPriority = sort.id === "priority";
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
+    // personal: a stopped agent with a working sub-agent is waiting; a sub-agent's working only lifts its parent to waiting.
+    const kidRank = (s) => { const k = kidStatus(s.t, this.listed); return k === "working" ? RANK.waiting : RANK[k] ?? 0; };
+    const urgency = new Map(list.map((a) => {
+      const kids = this.tree(all, a.address).map(kidRank);
+      const own = this.rank(a) === RANK.done && kids.includes(RANK.waiting) ? RANK.waiting : this.rank(a);
+      return [a.address, Math.max(own, ...kids)];
+    }));
     const rankOf = (a) => urgency.get(a.address);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     this.prunePins(all);
@@ -554,7 +595,7 @@ export default class Agents extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
-          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
+          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, rankOf(a) === RANK.waiting ? { status: "waiting" } : a, true)));
       }
       const when = this.since(a);
       const idle = a.status === "idle" && !a.focused;
@@ -603,7 +644,7 @@ export default class Agents extends View {
       // line: the state ends the branch line (the session line when there's no branch). The sub-agent count and the agent's icon end the last line.
       const w = this.where(a);
       const ctx = w?.p.name ?? a.space_name ?? "";
-      const st = rankOf(a) === RANK.done && a.status !== "blocked" ? "done" : a.status;
+      const st = rankOf(a) === RANK.waiting ? "waiting" : rankOf(a) === RANK.done && a.status !== "blocked" ? "done" : a.status;
       const isClaude = /claude/i.test(a.app ?? "");
       const mark = isClaude ? svg("mods/my-agents/claude.svg").size(13).flex_none().text_color("#d97757") : icon(a.program, 13, t.foreground);
       const last = w?.branch ? "branch" : !byPriority && !isPinned ? "main" : "ctx";
@@ -666,7 +707,7 @@ export default class Agents extends View {
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     const byId = new Map();
     for (const a of rest) {
-      const r = rankOf(a) || RANK.idle;
+      const r = rankOf(a) === RANK.waiting ? RANK.working : rankOf(a) || RANK.idle;
       const w = !byPriority && this.where(a);
       const id = byPriority ? `sec-${r}` : w ? `pr-${w.p.id}` : `sp-${a.space}`;
       if (byId.has(id)) { byId.get(id).members.push(a); continue; }
