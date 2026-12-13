@@ -377,6 +377,7 @@ export default class Projects extends View {
     if (!mru().length) try { for (const a of JSON.parse(localStorage.getItem("mru") ?? "[]").reverse()) used(a); } catch {}
     try { globalThis.__wranglerProjects.composed ??= JSON.parse(localStorage.getItem("composed") ?? "null"); } catch {}
     if (!smru().length) try { for (const s of JSON.parse(localStorage.getItem("smru") ?? "[]").reverse()) spaceUsed(s); } catch {}
+    this.failed = new Map();
     let last = null;
     cx.timer.every(250, () => {
       if (spaceUsed(focused()?.space)) localStorage.setItem("smru", JSON.stringify(smru()));
@@ -474,7 +475,9 @@ export default class Projects extends View {
     const at = [...sp.map((s) => [place(s, ps), s.machine]), ...agents().map((a) => [ps.find((p) => p.pane === a.pane)?.cwd, sp.find((s) => s.id === a.space)?.machine])];
     await Promise.all([
       ...at.map(([cwd, on]) => cwd && (peekCheckout(cwd, on) === undefined || (!on && checkoutAge(cwd) > 30000)) ? checkout(cwd, on).catch(() => null) : null),
-      ...this.data.projects.filter((p) => p.folder && !p.machine && peekBases(p) === undefined).map((p) => bases(p).catch(() => null)),
+      // A folder that isn't a repo (a plain project) fails every time: asked again after a minute, not every 2 s.
+      ...this.data.projects.filter((p) => p.folder && !p.machine && peekBases(p) === undefined && Date.now() - (this.failed.get(p.id) ?? 0) >= 60000)
+        .map((p) => bases(p).catch(() => { this.failed.set(p.id, Date.now()); })),
     ]);
   }
 

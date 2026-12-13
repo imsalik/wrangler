@@ -38,6 +38,14 @@ function projectAt(on, folder, git) {
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
+// personal: changes under a repo's .git that can move a branch or its ahead/behind; not the index, objects, logs,
+// locks or fsmonitor cookies, which any git command in the repo touches, nor a remote's HEAD (tools rewrite it).
+// A path outside it (the root) counts.
+const moves = (repo, paths) => paths.some((p) => {
+  if (!p.startsWith(`${repo}/`)) return true;
+  const rel = p.slice(repo.length + 1);
+  return !rel.endsWith(".lock") && !/^refs\/remotes\/[^/]+\/HEAD$/.test(rel) && /^(HEAD|packed-refs|refs\/.+|worktrees\/[^/]+\/HEAD)$/.test(rel);
+});
 
 // What a stored color name looks like on an avatar (the same in every mod
 // that draws space avatars): one strong color per hue, light and dark alike.
@@ -210,9 +218,9 @@ export default class Spaces extends View {
     cx.spawn(async (cx) => {
       try {
         while (this.watching.has(repo)) {
-          await watchFolder(repo);
+          const paths = await watchFolder(repo);
           const mine = JSON.stringify([null, repo]);
-          if (this.watching.has(repo)) this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
+          if (this.watching.has(repo) && moves(repo, paths)) this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
         }
       } catch { this.watching.delete(repo); }
     });

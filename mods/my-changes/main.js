@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
 import { language, tokens, wrapTokens } from "./highlight.js";
-import { spaces, panes, focused, agents, exec, hc, run, readTextFile, watchFolder, nextCommand, theme, settings } from "herdr";
+import { spaces, panes, focused, agents, exec, hc, run, readTextFile, watchFolder, nextCommand, theme, settings, layout, window } from "herdr";
 
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -19,6 +19,17 @@ const BASES = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/h
 let picked = stored("bases", {});
 let pickVer = 0;
 const key = () => JSON.stringify({ ...location(), scope, pickVer });
+// personal: on screen: the window is shown and nothing above this block is hidden or behind another child of a stack.
+function shown() {
+  if (window()?.visible === false) return false;
+  const walk = (node) => {
+    if (node?.content?.mod === "my-changes") return [node];
+    for (const child of node?.children ?? []) { const path = walk(child); if (path) return [node, ...path]; }
+    return null;
+  };
+  const path = walk(layout());
+  return !path || path.every((node, i) => !node.hidden && (node.type !== "stack" || node.active === path[i + 1]?.id));
+}
 const ROW = 22, HEAD = 32, GUTTER = 111, CHAR = 7.6, MAX_ROWS = 30000, MAX_FILE = 3000, MAX_FRESH = 40;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const HINT = "j/k move · J/K extend · c comment · n/p file · a all files · b sidebar · w wrap · tab scope";
@@ -114,7 +125,8 @@ export default class Changes extends View {
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     this.refresh(cx);
-    cx.timer.every(10000, (cx) => this.refresh(cx));
+    // personal: rereads every 10 s, and on showing after a folder change, only while shown: a hidden copy keeps running.
+    cx.timer.every(1000, (cx) => { if (shown() && (this.stale || Date.now() - this.refreshed > 10000)) this.refresh(cx); });
     cx.spawn(async (cx) => { for (;;) { if (await nextCommand() === "focus") this.handle.focus(); cx.notify(); } });
   }
 
@@ -125,7 +137,7 @@ export default class Changes extends View {
       try {
         while (this.watched === root) {
           await watchFolder(root);
-          if (this.watched === root) this.refresh(cx);
+          if (this.watched === root) { if (shown()) this.refresh(cx); else this.stale = true; }
         }
       } catch { this.watched = null; }
     });
@@ -140,6 +152,7 @@ export default class Changes extends View {
       if (!this.composing) this.sel = null;
       this.error = null; this.note = null; this.info = null; this.since = null; this.base = null; this.branch = null; this.watched = null; this.limited = false;
     }
+    this.refreshed = Date.now(); this.stale = false;
     if (!cwd) return;
     this.loading = Date.now();
     cx.spawn(async (cx) => {

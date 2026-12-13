@@ -3,7 +3,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, closeOverlay, openOverlay, props, appHome, exec, home, readTextFile, layout, layoutOptions, notify } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, closeOverlay, openOverlay, props, appHome, exec, home, readTextFile, layout, layoutOptions, notify, window } from "herdr";
 import { toggleSidebar } from "./sidebar.js";
 
 function find(node, id) {
@@ -68,8 +68,8 @@ const SECTION_STATUS = { 5: "blocked", 4: "done", 3: "working" };
 const BOTTOM = new Set(["sec-3"]);
 const LIMIT = 3;
 
-// personal: Claude's own sub-agents (Agent tool), listed from Claude's session files by subagents.sh.
-const LIST_SUBS = () => `${appHome()}/mods/my-agents/subagents.sh`;
+// personal: Claude's own sub-agents (Agent tool), listed from Claude's session files by subagents.pl.
+const LIST_SUBS = () => `${appHome()}/mods/my-agents/subagents.pl`;
 // personal: when a Claude session's last real reply came (its transcript's last assistant entry), read from the end.
 const LAST_REPLY = `f=$(ls "$2"/projects/*/"$1".jsonl 2>/dev/null | head -n 1); [ -n "$f" ] || exit 0
 rev=tac; command -v tac >/dev/null || rev="tail -r"
@@ -136,8 +136,10 @@ export default class Agents extends View {
       const ver = globalThis.__wranglerProjects?.ver;
       if (ver !== this.ver) { this.ver = ver; cx.notify(); }
       this.lookup(cx);
-      // personal: Claude sub-agents and sessions, reread while an agent works or a sub-agent is listed, else every 30 s.
-      if (!this.reading && (this.subs.size || Date.now() - this.readAt > 30000 || agents().some((a) => a.status === "working"))) this.readSubs(cx);
+      // personal: Claude sub-agents and sessions, reread while an agent works or a sub-agent is listed and the window is
+      // on screen, else every 30 s.
+      const live = window()?.visible !== false && (this.subs.size || agents().some((a) => a.status === "working"));
+      if (!this.reading && (live || Date.now() - this.readAt > 30000)) this.readSubs(cx);
       this.cacheCheck(cx);
     });
     // personal: terminal → its running Claude sub-agents ({id, type, desc, at}).
@@ -159,7 +161,7 @@ export default class Agents extends View {
     this.reading = true;
     const started = this.readAt = Date.now();
     cx.spawn(async (cx) => {
-      const r = await exec("sh", [LIST_SUBS(), `${home()}/.claude`]).catch(() => null);
+      const r = await exec("perl", [LIST_SUBS(), `${home()}/.claude`]).catch(() => null);
       const out = r?.stdout ?? "";
       // personal: an ended turn shows as such only after a read newer than its working began: redraw for that.
       if (out === this.subsOut) { this.reading = false; this.readDone = started; if ([...this.sessions.values()].some((x) => x.ended)) cx.notify(); return; }
