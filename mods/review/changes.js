@@ -7,7 +7,7 @@ import { Composer } from "./composer.js";
 import { split, tokensOf } from "./diff.js";
 import { breaks, wrap } from "./highlight.js";
 import { Watch, branchesOf, commentsOf, keep, load, loadPatch, location, newSide, openFile, stateOf, store, stored, visible, pictures } from "./repo.js";
-import { ICON, OWN, Rows, STATUS, ago, base, counts, dragging, empty, fileIcon, folder, ink, letter, mono, plural, segments, side, helpSheet, stretch, stretchButton, tone, tool } from "./ui.js";
+import { ICON, OWN, Rows, STATUS, ago, base, counts, dragging, empty, fileIcon, folder, ink, letter, mono, painted, plural, segments, side, helpSheet, stretch, stretchButton, tone, tool } from "./ui.js";
 
 const LINE = 20, FONT = 12.5, HEAD = 34, GAP = 26, NUM = 38, BIG = 800, ROWS = 12000;
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i;
@@ -318,7 +318,7 @@ export class Changes {
 
   code(row, rows, f, t, cols) {
     const colors = ink(t), hot = (row.kind === "+" ? t.ansi2 : t.ansi1) + "48";
-    const paint = (toks) => h_flex().h(LINE).items_center().overflow_hidden().children(toks.map((k) => div().flex_none().whitespace_nowrap().when(Boolean(k.kind), (e) => e.text_color(colors[k.kind])).when(Boolean(k.hot), (e) => e.h(18).flex().items_center().rounded(3).bg(hot)).child(k.text)));
+    const paint = (toks) => painted(toks, colors, LINE, hot);
     const toks = tokensOf(row, rows, f.path);
     return this.wrap && row.text.length > cols ? v_flex().children(wrap(toks, row.cuts).map(paint)) : paint(toks);
   }

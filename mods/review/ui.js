@@ -39,6 +39,9 @@ export const tool = (t, id, icon, label, on, click, size = 14) => div().id(id).s
   .when(on, (e) => e.bg(t.selected)).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
   .tooltip(label).accessibility_label(label).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((e, cx) => { cx.stop_propagation(); click(e, cx); }).child(svg(icon).size(size));
 
+/** One line of colored tokens. */
+export const painted = (toks, colors, h, hot = null) => h_flex().h(h).items_center().overflow_hidden().children(toks.map((k) => div().flex_none().whitespace_nowrap().when(Boolean(k.kind), (e) => e.text_color(colors[k.kind])).when(Boolean(k.hot), (e) => e.h(18).flex().items_center().rounded(3).bg(hot)).child(k.text)));
+
 /** Joined choices: [[id, label], ...], or [id, icon, tooltip]. */
 export const segments = (t, id, list, now, pick) => h_flex().flex_none().p(2).gap(2).rounded(7).bg(t.raised).children(list.map(([key, label, tip]) =>
   div().id(`${id}-${key}`).px(8).h(20).flex().items_center().rounded(5).text_size(12).cursor_pointer().when(now === key, (e) => e.bg(t.background).text_color(t.foreground).font_medium())
@@ -107,7 +110,7 @@ export class Rows {
   area(inner, width = null, wheel = null) {
     const area = div().id(this.id).size_full().track_scroll(this.scroll);
     return div().relative().size_full().min_h(0)
-      .on_size_change((size, cx) => { const v = size.height / settings().zoom; this.across = size.width / settings().zoom; if (Math.abs(v - this.view) > 1) { this.view = v; cx.notify(); } })
+      .on_size_change((size, cx) => { const v = size.height / settings().zoom, w = size.width / settings().zoom; if (Math.abs(v - this.view) > 1 || Math.abs(w - this.across) > 1) { this.view = v; this.across = w; cx.notify(); } })
       .child((width === null ? area.overflow_y_scroll() : area.overflow_scroll())
         .on_scroll_wheel((_e, cx) => { this.aim = null; if (this.moved() || wheel?.()) cx.notify(); })
         .child(div().absolute().left(this.aim?.x ?? 0).w(this.aim?.w ?? 1).top(this.aim?.y ?? 0).h(this.aim?.h ?? 1))

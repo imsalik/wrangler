@@ -78,3 +78,21 @@ export function covers(t, { at, from, mode }) {
   const a = Math.min(at, from), b = Math.max(at, from);
   return mode === "V" ? { start: lineStart(t, a), end: Math.min(t.length, lineEnd(t, b) + 1) } : { start: a, end: after(t, b) };
 }
+
+/** Columns a text takes: tabs to their width, letters outside ASCII as two at most. */
+export const colsOf = (text, tab) => { let n = text.length; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 9) n += tab - 1; else if (c > 0x2e80) n++; } return n; };
+/** The character under a point in a wrapped line: x in pixels from the text's left, row in lines from its top. */
+export function placeAt(text, cuts, tab, char, x, row) {
+  const k = Math.max(0, Math.min(cuts.length, Math.floor(row))), end = cuts[k] ?? text.length;
+  let at = k ? cuts[k - 1] : 0;
+  for (let left = x / char; at < end; at++) { left -= colsOf(text[at], tab); if (left < 0) break; }
+  return Math.max(0, Math.min(at, end - 1));
+}
+/** The first and last character of the word there. */
+export function wordAt(text, at) {
+  const kind = (c) => (c === undefined || c === "\n" ? -1 : /\s/.test(c) ? 0 : /[\w$]/.test(c) || c > "\x7f" ? 1 : 2), k = kind(text[at]);
+  let a = at, b = at;
+  while (k >= 0 && a > 0 && kind(text[a - 1]) === k) a--;
+  while (k >= 0 && kind(text[b + 1]) === k) b++;
+  return [a, b];
+}

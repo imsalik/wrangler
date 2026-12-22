@@ -4,10 +4,11 @@ import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Editor, EditorState, ScrollHandle, TextView } from "gpui-base";
 import { exec, nextCommand, readTextFile, run, settings, theme, window, writeTextFile } from "herdr";
 import { Composer } from "./composer.js";
-import { lineDiff } from "./diff.js";
+import { lineDiff, tokensOf } from "./diff.js";
+import { breaks, wrap } from "./highlight.js";
 import { Watch, hash, keep, load, location, openChange, read, stateOf, store, stored, textAt, visible, pictures } from "./repo.js";
-import { ICON, OWN, Rows, base, dragging, empty, fileIcon, folder, hitsIn, letter, lit, mono, plural, segments, side, helpSheet, stretch, stretchButton, syntax, tone, tool } from "./ui.js";
-import { covers, lineEnd, lineStart, motion } from "./vim.js";
+import { ICON, OWN, Rows, base, dragging, empty, fileIcon, folder, hitsIn, letter, ink, lit, mono, painted, plural, segments, side, helpSheet, stretch, stretchButton, syntax, tone, tool } from "./ui.js";
+import { colsOf, covers, lineEnd, lineStart, motion, placeAt, wordAt } from "./vim.js";
 
 const LINE = 20, FONT = 12.5, GUTTER = 58, PAD = 6, ROW = 26, TALL = 20000;
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i, MARKDOWN = /\.(md|mdx|markdown)$/i;
@@ -16,8 +17,6 @@ const linesIn = (text) => { let n = 1; for (let i = text.indexOf("\n"); i >= 0; 
 const lineAt = (text, at) => { let n = 0; for (let i = text.indexOf("\n"); i >= 0 && i < at; i = text.indexOf("\n", i + 1)) n++; return n; };
 const startOf = (text, line) => { let at = 0; while (line-- > 0) { const i = text.indexOf("\n", at); if (i < 0) return text.length; at = i + 1; } return at; };
 
-/** Columns a text takes: tabs to their width, letters outside ASCII as two at most. */
-const colsOf = (text, tab) => { let n = text.length; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 9) n += tab - 1; else if (c > 0x2e80) n++; } return n; };
 const HELP = [
   ["Move", [["h j k l", "cursor, with counts"], ["w b e", "words"], ["0 ^ $", "in the line"], ["{ }", "paragraphs"], ["gg ⇧G", "top, bottom, 12⇧G a line"], ["ctrl-d ctrl-u", "half a page"], ["zz", "center the line"], ["/", "find, then n ⇧N"]]],
   ["Select and comment", [["v ⇧V", "select letters, lines"], ["y yy", "copy the selection, line"], ["c", "comment"], ["⇧C", "pending comments"], ["s", "send them to the agent"]]],
@@ -147,16 +146,19 @@ export class Files {
     this.handle.focus(); cx.notify();
   }
   leave() { const f = this.file; this.seek = null; if (f) { f.y = this.rows.offset; f.docY = this.doc.offset; } this.peek = null; if (this.composer.on) this.composer.on = null; }
+  /** Takes the keyboard back from an editor about to go: one no longer drawn never says it lost it. */
+  leave() { let had = false; for (const f of this.root?.files.values() ?? []) if (f.focused) { f.focused = false; had = true; } if (had) this.handle.focus(); }
   /** Puts the file back where it was read last, or at the line asked for. */
   enter(cx) {
     const f = this.file, tab = this.tab;
+    this.leave();
     if (!f) return;
     if (tab.line) { const line = tab.line - 1; tab.line = null; if (f.kind === "markdown") f.mode = "code"; this.landing = { line }; } else this.landing = { y: f.y ?? 0, docY: f.docY ?? 0 };
     cx.notify();
   }
   land(f, go, cx) {
     if (this.file !== f) return;
-    this.last = null; if (f.asTall) this.rows.total = f.lines * LINE + 400;
+    this.last = null; const g = this.grid(f); if (g) this.rows.total = g.end + 400;
     if (go.line !== undefined) this.toLine(go.line, cx); else { this.flash = null; this.rows.to(go.y, 1, "top"); this.doc.to(go.docY, 1, "top"); this.put(f, f.vim ?? { at: 0 }, cx, false); }
     cx.notify();
   }
@@ -195,6 +197,28 @@ export class Files {
       if (this.file === f) this.enter(cx);
       cx.notify();
     });
+  }
+
+  /** Where the lines are: rows { y, h, cuts }. Null when only the editor knows (wrapped text being edited, or huge).
+   *  Wrapped text being read is drawn here and not by the editor, which shows its cursor only with the keyboard. */
+  grid(f) {
+    if (!f.editor || (!f.asTall && (f.edit || f.lines > TALL))) return null;
+    const cols = f.asTall ? 0 : Math.max(16, Math.floor((this.rows.across - GUTTER - PAD - 14) / (this.char ?? 7.5))), g = f.grid;
+    if (g && g.cols === cols && (cols ? g.of === f.text : g.rows.length === f.lines)) return g;
+    let y = 6;
+    const line = (text) => {
+      const more = cols ? colsOf(text, f.tab) - text.length : 0, cuts = cols && text.length + more > cols ? breaks(text, more < cols / 2 ? cols - more : Math.floor(cols * text.length / (text.length + more))) : [];
+      const row = { y, h: (cuts.length + 1) * LINE, cuts, text, kind: " " }; y += row.h; return row;
+    };
+    const rows = cols ? f.text.split("\n").map(line) : Array.from({ length: f.lines }, () => line(""));
+    return (f.grid = { of: f.text, cols, rows, end: y, was: g?.cols && cols ? g : null });
+  }
+  /** Scrolls to a place in the text. */
+  show(f, at, where = "near") {
+    const g = this.grid(f);
+    if (!g) return;
+    const r = g.rows[Math.min(lineAt(f.text, at), g.rows.length - 1)], col = at - lineStart(f.text, at);
+    this.rows.to(r.y + r.cuts.filter((c) => c <= col).length * LINE, LINE, where, g.cols ? null : this.xOf(f, at));
   }
 
   tall(f) { return !(this.wrap || f.kind === "markdown") && f.lines <= TALL; }
@@ -282,11 +306,11 @@ export class Files {
     let range = f.editor.selected_range();
     if (on) { const at = this.cursor(f).at; if (!f.vim.mode) range = { start: at, end: at }; f.vim = null; this.flash = null; }
     this.fill(f, f.text, range); this.last = null;
-    if (on) { if (range.start === range.end && this.tall(f)) { const line = Math.floor(this.rows.offset / LINE), now = lineAt(f.text, range.end); if (now < line || now > line + this.rows.view / LINE) { const at = startOf(f.text, line + 2); f.editor.set_selected_range({ start: at, end: at }); } } f.editor.focus(); } else { this.handle.focus(); this.put(f, { at: range.start }, cx, false); }
+    if (on) { if (range.start === range.end && this.tall(f)) { const line = Math.floor(this.rows.offset / LINE), now = lineAt(f.text, range.end); if (now < line || now > line + this.rows.view / LINE) { const at = startOf(f.text, line + 2); f.editor.set_selected_range({ start: at, end: at }); } } f.editor.focus(); } else { f.focused = false; this.handle.focus(); this.put(f, { at: range.start }, cx, false); }
     cx.notify();
   }
-  setMode(f, mode, cx) { if (f.edit && mode === "view") this.setEdit(f, false, cx); f.mode = mode; this.modes[f.kind] = mode; keep("modes", this.modes); cx.notify(); }
-  setWrap(cx) { this.wrap = !this.wrap; keep("codeWrap", this.wrap); const f = this.file; if (f?.editor) this.fill(f, f.text, f.editor.selected_range()); cx.notify(); }
+  setMode(f, mode, cx) { if (f.edit && mode === "view") this.setEdit(f, false, cx); this.leave(); f.mode = mode; this.modes[f.kind] = mode; keep("modes", this.modes); cx.notify(); }
+  setWrap(cx) { if (!this.file?.edit) this.leave(); this.wrap = !this.wrap; keep("codeWrap", this.wrap); const f = this.file; if (f?.editor) { this.fill(f, f.text, f.editor.selected_range()); if (f.vim) this.show(f, f.vim.at, "center"); } cx.notify(); }
 
   /** Keeps the caret on screen: the editor is as tall as its text, so it can't scroll the view itself. */
   caret(cx) {
@@ -295,7 +319,7 @@ export class Files {
     const { end } = f.editor.selected_range();
     if (end === this.last) return;
     const first = this.last == null; this.last = end;
-    if (!first) { this.rows.to(lineAt(f.text, end) * LINE, LINE, "near", this.xOf(f, end)); cx.notify(); }
+    if (!first) { this.show(f, end); cx.notify(); }
   }
 
   toLine(line, cx) {
@@ -304,7 +328,7 @@ export class Files {
     f.mode = "code";
     const at = startOf(f.text, line);
     f.editor.set_selected_range({ start: at, end: at }); this.last = at;
-    if (this.tall(f)) this.rows.to(line * LINE, LINE, "center");
+    this.show(f, at, "center");
     if (!f.edit) this.put(f, { at }, cx, false);
     this.flash = line; cx.notify();
   }
@@ -326,9 +350,8 @@ export class Files {
     const { start, end } = f.editor.selected_range();
     f.vim = { goal: null, mode: null, from: v.at, ...v, start, end, line: lineAt(f.text, v.at) };
     this.last = end;
-    // Wrapped text: only the editor knows where lines are, so it shows the caret and scrolls, which it does with the keyboard.
-    if (!f.asTall && f.mode === "code" && this.handle.is_focused()) f.editor.focus();
-    if (show) { this.flash = null; if (f.asTall) this.rows.to(6 + f.vim.line * LINE, LINE, "near", this.xOf(f, v.at)); }
+    if (f.mode === "code" && !this.grid(f) && this.handle.is_focused()) f.editor.focus();
+    if (show) { this.flash = null; this.show(f, v.at); }
     cx.notify();
   }
   unselect(cx) { const f = this.file; if (f?.vim?.mode && !f.edit) this.put(f, { at: Math.min(f.vim.at, f.vim.from) }, cx, false); }
@@ -340,23 +363,27 @@ export class Files {
     if (/^\d$/.test(k) && (k !== "0" || /^\d+$/.test(was))) { this.typed = (/^\d+$/.test(was) ? was : "") + k; return true; }
     const [, digits, lead] = /^(\d*)(\D?)$/.exec(was) ?? [, "", ""], count = digits ? Math.min(+digits, 1e6) : null, v = this.cursor(f), at = v.at;
     if (!lead && (k === "g" || k === "z" || (k === "y" && !v.mode))) { this.typed = digits + k; return true; }
-    if (lead === "z") { if (k === "z" && f.asTall) this.rows.to(6 + lineAt(f.text, at) * LINE, LINE, "center"); return true; }
+    if (lead === "z") { if (k === "z") this.show(f, at, "center"); return true; }
     const yank = (a, b) => { cx.write_to_clipboard(f.text.slice(a, b)); return true; };
     if (lead === "y") { if (k !== "y") return true; let b = at; for (let n = count ?? 1; n > 0 && b < f.text.length; n--) b = lineEnd(f.text, b) + 1; return yank(lineStart(f.text, at), b); }
     const go = motion(f.text, v, lead === "g" ? (k === "g" ? "gg" : "") : k, count, Math.max(2, Math.floor(this.rows.view / LINE / 2)));
     if (go) {
-      const line = lineAt(f.text, at), half = Math.floor(this.rows.view / LINE / 2), leap = { "ctrl-d": half, "ctrl-u": -half, pagedown: 2 * half - 2, space: 2 * half - 2, pageup: 2 - 2 * half }[k];
-      // A cursor scrolled out of sight comes back into view first.
-      if (f.asTall && (leap || /^(j|k|down|up)$/.test(k))) {
-        const now = this.rows.now, near = Math.max(Math.ceil((now - 6) / LINE), Math.min(Math.floor((now + this.rows.view - 6) / LINE) - 1, line));
-        if (near !== line) Object.assign(go, motion(f.text, { at: Math.min(startOf(f.text, near) + at - lineStart(f.text, at), lineEnd(f.text, startOf(f.text, near))), goal: v.goal }, k, count, half));
-        if (leap) this.rows.to(now + leap * LINE, 1, "top");
+      const g = this.grid(f), view = this.rows.view, half = Math.floor(view / LINE / 2), leap = { "ctrl-d": half, "ctrl-u": -half, pagedown: 2 * half - 2, space: 2 * half - 2, pageup: 2 - 2 * half }[k];
+      if (g && (leap || /^(j|k|down|up)$/.test(k))) {
+        const now = this.rows.now, line = lineAt(f.text, at), last = g.rows.length - 1;
+        // A cursor scrolled out of sight comes back into view first.
+        let top = this.rows.at(g.rows, now), low = this.rows.at(g.rows, now + view);
+        if (g.rows[top].y < now - 1 && top < last) top++;
+        if (g.rows[low].y + g.rows[low].h > now + view && low > top) low--;
+        const near = Math.max(top, Math.min(Math.max(top, low), line)), start = startOf(f.text, near), from = { at: near === line ? at : Math.min(start + at - lineStart(f.text, at), lineEnd(f.text, start)), goal: v.goal };
+        if (leap) { const by = this.rows.at(g.rows, g.rows[near].y + leap * LINE) - near || Math.sign(leap); Object.assign(go, motion(f.text, from, by > 0 ? "j" : "k", Math.abs(by))); this.rows.to(now + leap * LINE, 1, "top"); }
+        else if (near !== line) Object.assign(go, motion(f.text, from, k, count));
       }
-      if (f.focused && f.asTall) this.handle.focus();
+      if (f.focused && g) this.handle.focus();
       this.put(f, { ...v, ...go }, cx); return true;
     }
     if (lead) return true;
-    if (k === "v" || k === "shift-v") { const mode = k === "v" ? "v" : "V"; this.put(f, { ...v, mode: v.mode === mode ? null : mode, from: v.mode ? v.from : at }, cx); if (f.focused && f.asTall) this.handle.focus(); return true; }
+    if (k === "v" || k === "shift-v") { const mode = k === "v" ? "v" : "V"; this.put(f, { ...v, mode: v.mode === mode ? null : mode, from: v.mode ? v.from : at }, cx); if (f.focused && this.grid(f)) this.handle.focus(); return true; }
     if (k === "y") { yank(v.start, v.end); this.unselect(cx); return true; }
     if (k === "escape" && v.mode) { this.put(f, { at }, cx); return true; }
     if (k === "/") { this.startFind(cx, true); return true; }
@@ -365,19 +392,26 @@ export class Files {
   }
 
   /** The cursor's line while it is on screen. */
-  lineSeen() { const f = this.file, line = f?.edit ? undefined : f?.vim?.line, y = 6 + line * LINE, now = this.rows.now; return line !== undefined && (!f.asTall || (y + LINE > now && y < now + this.rows.view)) ? line : null; }
+  lineSeen() {
+    const f = this.file, line = f?.edit ? undefined : f?.vim?.line, g = f && this.grid(f), now = this.rows.now;
+    if (line === undefined || !g) return line ?? null;
+    const r = g.rows[Math.min(line, g.rows.length - 1)];
+    return r.y + r.h > now && r.y < now + this.rows.view ? line : null;
+  }
+  /** The line this far down the screen. */
+  lineDown(f, part) { const g = this.grid(f); return g ? this.rows.at(g.rows, this.rows.now + this.rows.view * part) : 0; }
   /** Next or previous changed block. */
   hop(by, cx) {
     const f = this.file;
     if (!f?.blocks.length) return;
-    const mid = this.flash ?? this.lineSeen() ?? Math.floor((this.rows.offset + this.rows.view / 2) / LINE);
+    const mid = this.flash ?? this.lineSeen() ?? this.lineDown(f, 1 / 2);
     const next = by > 0 ? f.blocks.find((b) => b.b > mid) ?? f.blocks[0] : f.blocks.findLast((b) => b.b < mid) ?? f.blocks.at(-1);
     this.toLine(next.b, cx);
   }
   /** Shows what the change nearest the last stop was. */
   peekNear(cx) {
-    const f = this.file, at = this.flash ?? this.lineSeen() ?? Math.floor((this.rows.offset + this.rows.view / 3) / LINE);
-    if (!f?.blocks.length || !f.asTall || f.mode !== "code") return;
+    const f = this.file, at = this.flash ?? this.lineSeen() ?? this.lineDown(f, 1 / 3);
+    if (!f?.blocks.length || f.mode !== "code" || !this.grid(f)) return;
     let best = 0;
     f.blocks.forEach((b, i) => { if (Math.abs(b.b - at) < Math.abs(f.blocks[best].b - at)) best = i; });
     if (this.peek === best) this.peek = null; else { this.toLine(f.blocks[best].b, cx); this.peek = best; }
@@ -415,8 +449,9 @@ export class Files {
     s.at = (s.at + by + s.hits.length) % s.hits.length;
     const start = s.hits[s.at], line = lineAt(f.text, start);
     f.editor.set_selected_range({ start, end: start + s.q.length }); this.last = start + s.q.length;
-    if (!f.edit) { f.vim = { at: start, from: start, goal: null, mode: null, start, end: start + s.q.length, line }; if (!s.typing && !f.asTall) f.editor.focus(); }
-    if (this.tall(f)) this.rows.to(line * LINE, LINE, line * LINE < this.rows.offset || (line + 2) * LINE > this.rows.offset + this.rows.view ? "center" : "near", this.xOf(f, start));
+    if (!f.edit) { f.vim = { at: start, from: start, goal: null, mode: null, start, end: start + s.q.length, line }; if (!s.typing && !this.grid(f)) f.editor.focus(); }
+    const seen = this.grid(f)?.rows[line], now = this.rows.now;
+    this.show(f, start, seen && (seen.y < now || seen.y + seen.h + LINE > now + this.rows.view) ? "center" : "near");
     this.flash = line; cx.notify();
   }
   seekKey(e, cx) {
@@ -620,44 +655,64 @@ export class Files {
 
   code(t, f) {
     const tint = (b) => (b.aN && b.bN ? t.ansi3 : t.ansi2);
-    const span = Math.min(this.rows.view, f.lines * LINE + 6);
-    const ruler = div().absolute().top(0).right(0).w(4).h_full().children(f.blocks.slice(0, 400).map((b) => div().absolute().right(0).w(4).top(Math.round(span * b.b / f.lines)).h(Math.max(3, Math.round(span * b.bN / f.lines))).bg(b.bN ? tint(b) : t.ansi1)));
-    const editor = Editor.new(f.editor).font_family(mono()).text_size(FONT).line_height(LINE / FONT);
-    if (!f.asTall) return div().relative().size_full().pt(4).on_size_change((s) => { this.rows.view = s.height / settings().zoom; }).child(editor.size_full()).child(ruler);
-    if (this.lineRows?.length !== f.lines) this.lineRows = Array.from({ length: f.lines }, (_, i) => ({ y: 6 + i * LINE, h: LINE }));
+    const g = this.grid(f), tall = g?.end ?? f.lines * LINE, span = Math.min(this.rows.view, tall), yAt = (i) => (g ? g.rows[i]?.y ?? g.end : i * LINE);
+    const ruler = div().absolute().top(0).right(0).w(4).h_full().children(f.blocks.slice(0, 400).map((b) => div().absolute().right(0).w(4).top(Math.round(span * yAt(b.b) / tall)).h(Math.max(3, Math.round(span * (yAt(b.b + b.bN) - yAt(b.b)) / tall))).bg(b.bN ? tint(b) : t.ansi1)));
+    const editor = g?.cols ? null : Editor.new(f.editor).font_family(mono()).text_size(FONT).line_height(LINE / FONT);
+    if (!g) return div().relative().size_full().pt(4).on_size_change((s) => { this.rows.view = s.height / settings().zoom; }).child(editor.size_full()).child(ruler);
+    const total = g.end + Math.max(60, this.rows.view * 0.4), colors = g.cols ? ink(t) : null;
+    // Another width wraps differently: the line on top stays there.
+    if (g.was) { const old = g.was, now = this.rows.now; g.was = null; if (old.of === g.of && now > 10) { const top = this.rows.at(old.rows, now); this.rows.total = total; this.rows.to(g.rows[top].y, 1, "top"); } }
     const by = new Map();
     f.blocks.forEach((b, i) => { if (b.bN) for (let k = 0; k < b.bN; k++) by.set(b.b + k, i); });
     const cuts = new Map(f.blocks.map((b, i) => [b.b, i]).filter(([, i]) => !f.blocks[i].bN));
     const v = f.edit || f.focused ? null : f.vim, here = v?.line ?? -1;
     if (f.linesOf !== f.text) { f.linesOf = f.text; f.split = f.text.split("\n"); f.widest = f.split.reduce((n, line) => (line.length * 2 > n || line.includes("\t") ? Math.max(n, colsOf(line, f.tab)) : n), 0); }
-    const need = GUTTER + PAD + f.widest * (this.char ?? 7.5) + 24, width = need > this.rows.across ? need : null;
+    const need = GUTTER + PAD + f.widest * (this.char ?? 7.5) + 24, width = !g.cols && need > this.rows.across ? need : null;
     const a = v?.mode || this.seek ? lineAt(f.text, v?.start ?? 0) : here, b = v?.mode ? lineAt(f.text, Math.max(v.start, v.end - 1)) : a;
     // Unseen text pushes the block to its column, so tabs and wide letters line up.
-    const block = (i, from, to, color) => { const line = f.split[i] ?? ""; return h_flex().absolute().left(GUTTER + PAD).top(0).h(LINE).whitespace_nowrap().text_color("#00000000").child(div().flex_none().child(line.slice(0, from))).child(div().flex_none().h(LINE).rounded(2).bg(color).child(line.slice(from, to) || " ")); };
+    const block = (i, from, to, color) => {
+      const line = f.split[i] ?? "", cuts = [0, ...g.rows[i].cuts, Math.max(line.length, to)];
+      return cuts.slice(0, -1).flatMap((start, k) => {
+        const a = Math.max(from, start), b = Math.min(to, cuts[k + 1]);
+        if (a >= b && !(line.length === 0 && k === 0)) return [];
+        return [h_flex().absolute().left(GUTTER + PAD).top(k * LINE).h(LINE).whitespace_nowrap().text_color("#00000000").child(div().flex_none().child(line.slice(start, a))).child(div().flex_none().h(LINE).rounded(2).bg(color).child(line.slice(a, b) || " "))];
+      });
+    };
     const marks = (i) => {
       if (!v || i < Math.min(a, here) || i > Math.max(b, here)) return [];
       const line = f.split[i] ?? "", out = [];
-      if ((v.mode || v.end - v.start > 2) && i >= a && i <= b) out.push(block(i, i === a ? v.start - lineStart(f.text, v.start) : 0, i === b && v.mode !== "V" ? v.end - lineStart(f.text, Math.max(v.start, v.end - 1)) : line.length, t.accent + "40"));
-      if (i === here) { const col = v.at - lineStart(f.text, v.at); out.push(block(i, col, col + 1, t.accent + "a0")); }
+      if ((v.mode || v.end - v.start > 2) && i >= a && i <= b) out.push(...block(i, i === a ? v.start - lineStart(f.text, v.start) : 0, i === b && v.mode !== "V" ? v.end - lineStart(f.text, Math.max(v.start, v.end - 1)) : line.length, t.accent + "40"));
+      if (i === here) { const col = v.at - lineStart(f.text, v.at); out.push(...block(i, col, col + 1, t.accent + "a0")); }
       return out;
     };
-    const row = (_r, i) => {
+    // Text drawn here takes the mouse here: a click moves the cursor, a drag selects, whole lines from the numbers.
+    const take = (i, drag) => (e, cx) => {
+      if (drag ? !this.pull || e.pressed_button !== "left" : this.composer.typing) return;
+      const z = settings().zoom, p = e.local_position, x = p ? p.x / z - GUTTER - PAD : 0, at = startOf(f.text, i) + (p ? placeAt(f.split[i] ?? "", g.rows[i].cuts, f.tab, this.char ?? 7.5, x, p.y / z / LINE) : 0);
+      if (drag) { if (at !== f.vim?.at && (f.vim?.mode || at !== this.pull.from)) this.put(f, { at, ...this.pull }, cx, false); return; }
+      const more = e.modifiers?.shift && f.vim;
+      this.handle.focus(); this.flash = null;
+      this.pull = { from: more ? (f.vim.mode ? f.vim.from : f.vim.at) : at, mode: x < -PAD ? "V" : "v" };
+      if (e.click_count === 2 && x >= 0) { const [from, end] = wordAt(f.text, at); this.pull.from = from; this.put(f, { at: end, from, mode: "v" }, cx, false); }
+      else this.put(f, more ? { at, ...this.pull } : { at }, cx, false);
+    };
+    const row = (r, i) => {
       const at = by.get(i), cut = cuts.get(i), hit = at ?? cut, c = at === undefined ? null : tint(f.blocks[at]);
-      return h_flex().id(`n-${i}`).when(Boolean(c), (e) => e.bg(c + "17")).when(this.flash === i ? !c || Boolean(this.seek) : Boolean(this.seek?.lines?.has(i)), (e) => e.bg(t.accent + (this.flash === i ? "38" : "1c"))).when(here === i && !c && this.flash !== i, (e) => e.bg(t.hover))
-        .children(marks(i))
+      return h_flex().id(`n-${i}`).items_start().when(g.cols > 0, (e) => e.on_mouse_down("left", take(i, false)).on_mouse_move(take(i, true))).when(Boolean(c), (e) => e.bg(c + "17")).when(this.flash === i ? !c || Boolean(this.seek) : Boolean(this.seek?.lines?.has(i)), (e) => e.bg(t.accent + (this.flash === i ? "38" : "1c"))).when(here === i && !c && this.flash !== i, (e) => e.bg(t.hover))
+        .children(marks(i)).when(g.cols > 0, (e) => e.child(v_flex().absolute().left(GUTTER + PAD).top(0).children((r.cuts.length ? wrap(tokensOf(r, g.rows, f.path), r.cuts) : [tokensOf(r, g.rows, f.path)]).map((toks) => painted(toks, colors, LINE)))))
         .child(h_flex().id(`nn-${i}`).relative().w(GUTTER - 8).h(LINE).flex_none().items_center().justify_end().pr(12).text_size(11).text_color(here === i ? t.foreground : c ?? t.dim).child(String(i + 1))
-          .when(Boolean(c), (e) => e.child(div().absolute().left(0).top(0).w(3).h(LINE).bg(c))).when(cut !== undefined, (e) => e.child(div().absolute().left(0).top(-1).w(GUTTER - 12).h(2).bg(t.ansi1)))
+          .when(Boolean(c), (e) => e.child(div().absolute().left(0).top(0).w(3).h(r.h).bg(c))).when(cut !== undefined, (e) => e.child(div().absolute().left(0).top(-1).w(GUTTER - 12).h(2).bg(t.ansi1)))
           .when(hit !== undefined, (e) => e.cursor_pointer().hover((s) => s.bg(t.accent + "33")).tooltip("What it was (o)").on_click((_e, cx) => { this.peek = this.peek === hit ? null : hit; cx.notify(); })));
     };
     const peek = this.peek != null ? f.blocks[this.peek] : null;
     return div().relative().size_full()
-      .child(this.rows.draw(this.lineRows, f.lines * LINE + 6 + Math.max(60, this.rows.view * 0.4), row, { width, over: [editor.absolute().left(GUTTER).right(0).top(6).h(f.lines * LINE), ...(peek ? [this.was(t, f, peek)] : [])] })).child(ruler);
+      .child(this.rows.draw(g.rows, total, row, { width, over: [...(editor ? [editor.absolute().left(GUTTER).right(0).top(6).h(f.lines * LINE)] : []), ...(peek ? [this.was(t, f, peek)] : [])] })).child(ruler);
   }
 
   /** A changed block's old lines, under it. */
   was(t, f, b) {
     const old = f.baseLines.slice(b.a, b.a + b.aN), more = old.length - 14;
-    return v_flex().id("was").absolute().left(GUTTER - 8).w(this.rows.across - GUTTER - 6).top(6 + (b.b + b.bN) * LINE + 2).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_lg().overflow_hidden()
+    return v_flex().id("was").absolute().left(GUTTER - 8).w(this.rows.across - GUTTER - 6).top((this.grid(f).rows[b.b + b.bN]?.y ?? this.grid(f).end) + 2).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_lg().overflow_hidden()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .child(h_flex().h(30).px(10).gap(8).items_center().border_b(1).border_color(t.border).font_family(settings().ui_font_family ?? "Inter").text_size(12)
         .child(div().flex_1().text_color(t.muted).child(old.length ? `Was ${plural(old.length, "line")}` : `Added ${plural(b.bN, "line")}`))
@@ -733,7 +788,7 @@ export class Files {
           .when(Boolean(this.composer.on), (e) => { this.composer.font = settings().ui_font_family ?? "Inter"; return e.child(div().p(8).child(this.composer.draw(t))); }))
         .when(sideOn, (e) => e.child(side(t, this, "files-resize", this.sidebar(t))));
     const root = v_flex().id("files").relative().size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13).track_focus(this.handle)
-      .on_key_down((e, cx) => this.keyDown(e, cx))
+      .on_key_down((e, cx) => this.keyDown(e, cx)).on_window_mouse_up("left", () => { this.pull = null; })
       .on_size_change((size, cx) => { const w = size.width / settings().zoom; if (Math.abs(w - this.width) >= 1) { this.width = w; cx.notify(); } });
     return dragging(root, this, () => keep("sideWidth", this.sideW)).child(this.tabs(t)).child(body)
       .children([this.top ? this.composer.bar(t, this.top, "my changes", (c, cx) => { this.openPath(`${this.top}/${c.path}`, parseInt(c.lines, 10), cx); this.composer.open({ top: this.top, path: c.path, lines: c.lines, key: c.key }, cx, c); }) : null, this.help ? helpSheet(t, HELP, this.width > 700, (cx) => { this.help = false; cx.notify(); }) : null].filter(Boolean))
