@@ -17,7 +17,7 @@ for s in "$c"/sessions/*.json; do
   [ -f "$s" ] || continue
   pid=${s##*/}
   kill -0 "${pid%.json}" 2>/dev/null || continue
-  live="$live $(sed -n 's/.*"sessionId": *"\([A-Za-z0-9-]*\)".*/\1/p' "$s")"
+  live="$live $(sed -n 's/"formerNames".*//; s/.*"sessionId": *"\([A-Za-z0-9-]*\)".*/\1/p' "$s")"
 done
 mkdir -p "${cache%/*}"
 [ -f "$cache" ] || : >"$cache"

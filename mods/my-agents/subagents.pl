@@ -52,10 +52,10 @@ for my $s (@sessions) {
   my $line = slurp($s) // next;
   ($line) = split /\n/, $line;
   next unless defined $line;
-  my ($sid) = $line =~ /.*"sessionId": *"([A-Za-z0-9-]*)"/;
-  my ($born) = $line =~ /.*"startedAt": *([0-9]*)/;
-  my ($st) = $line =~ /.*"status": *"([a-z]*)"/;
-  my ($at) = $line =~ /.*"statusUpdatedAt": *([0-9]*)/;
+  my ($sid) = $line =~ /"sessionId": *"([A-Za-z0-9-]*)"/;
+  my ($born) = $line =~ /"startedAt": *([0-9]*)/;
+  my ($st) = $line =~ /"status": *"([a-z]*)"/;
+  my ($at) = $line =~ /"statusUpdatedAt": *([0-9]*)/;
   next unless defined $sid && $sid ne '';
   $st //= '';
   $at //= '';
