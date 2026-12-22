@@ -338,7 +338,7 @@
                       "lone": true,
                       "header": {
                         "content": {
-                          "mod": "my-nvim-header"
+                          "mod": "my-pane"
                         },
                         "program_background": true,
                         "height": 32
@@ -351,10 +351,10 @@
                   "type": "column",
                   "hidden": true,
                   "size": {
-                    "px": 499
+                    "px": 620
                   },
                   "min": 280,
-                  "max": 900,
+                  "max": 2400,
                   "children": [
                     {
                       "id": "panel-body",
@@ -365,14 +365,20 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "my-nvim"
+                            "mod": "review",
+                            "props": {
+                              "view": "files"
+                            }
                           }
                         },
                         {
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "my-changes"
+                            "mod": "review",
+                            "props": {
+                              "view": "changes"
+                            }
                           }
                         }
                       ]
@@ -422,21 +428,24 @@
               "view": "host"
             }
           }
+        },
+        {
+          "id": "review",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "review",
+            "props": {
+              "view": "host"
+            }
+          }
         }
       ]
     }
   ],
-  "floating": [
-    {
-      "id": "my-nvim-sync",
-      "content": {
-        "mod": "my-nvim",
-        "props": {
-          "role": "sync"
-        }
-      },
-      "edge": "bottom",
-      "align": "end"
-    }
+  "link_handlers": [
+    "review"
   ]
 }

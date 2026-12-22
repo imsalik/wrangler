@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Review",
+  "focusable": true,
+  "link_handlers": [{ "kind": "file", "pattern": "." }, { "kind": "url", "pattern": "^(vscode|vscode-insiders|cursor|windsurf|zed)://file/" }],
+  "palette": [
+    { "title": "Files", "command": "review.files", "words": "viewer editor tree markdown" },
+    { "title": "Changes", "command": "review.changes", "words": "diff review git branch" },
+    { "title": "Open file…", "command": "review.pick", "words": "quick search find" }
+  ]
+}

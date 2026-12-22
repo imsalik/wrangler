@@ -1,0 +1,8 @@
+{
+  "title": "Review",
+  "items": [
+    { "show": "e", "label": "Files", "run": "review.files" },
+    { "show": "⇧E", "label": "Changes", "bind": { "shift-e": "review.changes" } },
+    { "show": "v", "label": "Open a file", "run": "review.pick" }
+  ]
+}

@@ -105,6 +105,58 @@ Any installed mod can add a group with `mods/<name>/prefix.json` (wrangler's is 
 
 `show` is the keycap text, `bind` maps keys to `keys.json` actions, a lone `run` binds `show` itself.
 
+## Files and Changes
+
+Both show the folder of the focused pane (its live folder, so a pane that moves into a worktree shows that worktree) and refresh as files change. Hover a branch name in Changes to see which checkout it is.
+
+| Command | Does |
+|---|---|
+| `review.files`, `review.changes` | Opens that view, or closes the panel when it is showing. |
+| `review.pick[:text]` | The Open a file dialog. |
+| `review.open:{"path": "/a/b.py", "line": 12}` | Opens a file in Files at a line. |
+
+Press `?` in either view for its keys.
+
+**Changes**
+
+| Key | Does |
+|---|---|
+| `j` `k`, `⇧J` `⇧K` | Move by line; with shift, stretch the selection |
+| `n` `p` | Next, previous file |
+| `ctrl-d` `ctrl-u`, `g` `⇧G` | Half a page; top, bottom |
+| `v`, `x`, `⇧X` | Mark viewed and go on; fold the file; fold all |
+| `c`, `⇧C`, `s` | Comment on the line or selection; list pending comments; send them all to the agent |
+| `o`, `y` | Open the file in Files; copy |
+| `tab`, `b`, `⇧B` | Uncommitted or Branch; pick the base; switch branch |
+| `l` | List the branch's commits to show one (`j` `k`, enter) |
+| `u`, `w`, `i` | Side by side; wrap; ignore whitespace |
+| `t`, `/`, `f`, `r` | File tree; filter files; full width; refresh |
+| `q` | Close the panel, back to the terminal |
+
+A branch switch is a plain `git switch`: when git refuses (uncommitted changes in the way, or the branch is open in another worktree) its message shows and nothing changes.
+
+**Files**
+
+| Key | Does |
+|---|---|
+| `h` `j` `k` `l`, `w` `b` `e`, `0` `^` `$`, `{` `}`, `gg` `⇧G`, `ctrl-d` `ctrl-u`, `zz` | Move as in vim, with counts (`12j`, `40⇧G`) |
+| `v` `⇧V`, `y` `yy` | Select letters or lines; copy the selection or the line |
+| `/`, then `n` `⇧N` | Find in the file, next and previous match, `esc` ends it |
+| `c`, `⇧C`, `s` | Comment on the line or selection; list pending comments; send them |
+| `n` `p`, `o`, `r` | Next, previous change; show what it replaced; put that back |
+| `i`, `esc`, `cmd-s` | Edit (a plain editor, not vim); back to reading; save |
+| `t` or `⇧B`, `tab` | Open or close the tree; move between tree and code |
+| `[` `]`, `x` | Previous, next tab; close it |
+| `d`, `m` | The file in Changes; rendered or source, for Markdown |
+| `⇧W`, `f`, `⇧Y`, `cmd-f` | Wrap; full width; copy the path; find |
+| `q` | Close the panel, back to the terminal |
+
+In the tree: `j` `k` move, `l` `h` open and close folders, enter opens a file, `space` shows it and stays in the tree, `/` searches all files. Pending comments: `j` `k`, enter edits, `x` removes.
+
+Changed lines are colored against the same base Changes shows. A single click in the tree opens a preview tab that the next click reuses.
+
+**File links.** A cmd-click (ctrl-click on Linux) on a path or `file://` link opens the file in Files at its line: `src/a.py:12`, `#L12` and `vscode://file/...` links work. Folders, missing files, HTML, PDFs, archives, office files, audio and video open in their usual app.
+
 ## History
 
 `projects.history` (the clock on the Agents header, prefix `r`) lists past Claude conversations, newest first: interactive ones only (not `claude -p` or SDK runs), not ones running now, and not under a folder in `data/projects/history-ignore`.
@@ -130,15 +182,16 @@ The prompt is [`mods/projects/naming-prompt.txt`](../mods/projects/naming-prompt
 - `~/.config/herdr-app/data/projects/history.tsv`: the history's cache of Claude transcripts (safe to delete).
 - `<worktreeRoot>/<repo>/<branch>`: worktrees.
 - `${XDG_STATE_HOME:-~/.local/state}/wrangler/rename.log`: hook failures; `locks/` beside it holds once-per-worktree markers, pruned after 30 days.
-- Herdr's per-mod storage: the switcher's focus history, the Agents list's pins.
+- `~/.config/herdr-app/mods/review/.cache/`: copies of the last 60 pictures shown (safe to delete).
+- Herdr's per-mod storage: open file tabs, unsaved drafts, viewed marks, the switcher's focus history, the Agents list's pins.
 
 ## What it runs
 
-`git` (including `git fetch` for a remote base), `claude -p` for branch names (network), `hc` (background reads), `herdr-app` (from the hook, to rename spaces) and small shell helpers (`sh`, `readlink`, `mkdir`, `test`, `sleep`; for the history `ls`, `tail`, `awk`, `grep`, `sort`, `xargs`, reading `~/.claude`).
+`git` (including `git fetch` for a remote base), `claude -p` for branch names (network), `hc` (background reads), `herdr-app` (from the hook, to rename spaces) and small shell helpers (`sh`, `readlink`, `mkdir`, `test`, `sleep`; for the history `ls`, `tail`, `awk`, `grep`, `sort`, `xargs`, reading `~/.claude`). Files and Changes run one `perl` process per read, which runs `git` in the pane's folder; reads never write under `.git`. Only switching a branch and saving a file change anything.
 
 ## Layout
 
-[`layouts/wrangler.json`](../layouts/wrangler.json) is a copy of Herdr's `main` layout (0.1.20) with `my-spaces` and `my-agents` in the sidebar, `my-tabs` (Herdr's `sheet-tabs`, its active tab filled with the sheet's color) over the panes, `my-nvim-header` (Herdr's `sheet-pane` header plus nvim's Preview / Source) on each pane, `my-nvim` and `my-changes` in the panel, and a hidden 0px `projects` block that runs the commands. Don't add a second, visible `projects` block: commands would run twice. The edits in the copied mods are marked `// personal:` so they can be reapplied to newer Herdr versions.
+[`layouts/wrangler.json`](../layouts/wrangler.json) is a copy of Herdr's `main` layout (0.1.20) with `my-spaces` and `my-agents` in the sidebar, `my-tabs` (Herdr's `sheet-tabs`, its active tab filled with the sheet's color) over the panes, `my-pane` (Herdr's `sheet-pane` header) on each pane, `review` in the panel (Files and Changes), and two hidden 0px blocks, `projects` and `review`, that run the commands. Don't add a second `projects` block or another `review` one with `"view": "host"`: commands would run twice. `"link_handlers": ["review"]` opens file links in Files; remove it to keep the usual app. The edits in the copied mods are marked `// personal:` so they can be reapplied to newer Herdr versions.
 
 ### Settings > Look
 

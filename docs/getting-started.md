@@ -81,7 +81,13 @@ Press `ctrl-shift-a` (prefix `a`). Agents that need you come first, then the one
 
 Type to filter, `1`-`9` to jump, Enter to go there. It opens on your previous agent, so the key then Enter flips between your last two.
 
-## 7. Clean up
+## 7. Read and review what it did
+
+**Changes** (top right, or `cmd-shift-e`) shows the diff of the folder the focused pane is in. Switch to **Branch** to see everything since the branch left its base. Press `c` on a line to comment, then `s` to send all comments to the agent.
+
+**Files** (`cmd-e`) shows the code itself with changed lines colored. Move with vim keys, `⇧V` selects lines, `c` comments on them, `t` opens the file tree, `i` edits. `cmd-o` opens a file by name, with the ones the agent touched on top. Cmd-click a file link in the terminal to open it there. Press `?` in either view for its keys; all of them are in the [reference](reference.md#files-and-changes).
+
+## 8. Clean up
 
 Right-click an agent row to copy its branch or path, or to delete its worktree:
 
@@ -89,7 +95,7 @@ Right-click an agent row to copy its branch or path, or to delete its worktree:
 
 **Delete worktree...** closes the worktree's spaces and terminals and removes the folder. The branch is kept, so nothing committed is lost. If there are uncommitted changes, you have to confirm with **Force delete**.
 
-## 8. Prefix keys
+## 9. Prefix keys
 
 Press the prefix (`ctrl-a` in the suggested keys) and a panel lists every key you can press next:
 

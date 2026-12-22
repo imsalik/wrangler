@@ -6,9 +6,9 @@
     "ctrl-shift-a": "projects.switch",
     "ctrl-shift-enter": "projects.peek-go",
     "ctrl-shift-q": "projects.peek-close",
-    "cmd-e": "mod.open:my-nvim",
-    "cmd-o": "my-nvim.pick",
-    "cmd-shift-e": "my-nvim.reveal"
+    "cmd-e": "review.files",
+    "cmd-o": "review.pick",
+    "cmd-shift-e": "review.changes"
   },
   "terminal": {
     "ctrl-alt-a": "send:\u0001"
