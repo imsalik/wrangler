@@ -118,7 +118,7 @@ Both share one pane at the right of the tab, and each tab has its own. They show
 
 Press `?` in either view for its keys.
 
-It is a Herdr pane: the pane keys move to it, zoom it and close it, and it comes back with the tab after a restart. It is as tall as the tab; in a tab split top and bottom the terminals are put back beside it, still running. Its width is remembered. Project layouts are saved without it, and a tab whose last terminal ends closes with it.
+It is a Herdr pane: the pane keys move to it, zoom it and close it, and it comes back with the tab after a restart. It is as tall as the tab; in a tab split top and bottom the terminals are put back beside it, still running. Move it anywhere in the tab like any pane (`pane.swap`, or drag it); opened again it is back at the right, at the width last dragged. Project layouts are saved without it, and a tab whose last terminal ends closes with it.
 
 **Changes**
 

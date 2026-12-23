@@ -31,6 +31,8 @@ export async function openPane(tab, cx) {
   run("pane.split", { direction: "right", pane: first?.pane?.pane ?? from, mod: "review", props: { view: "pane" } });
   const mine = await until(() => paneOf(tab)?.pane);
   if (!mine) return;
+  // Herdr wants one in the row that fills the rest.
+  for (const id of root ? (root.type === "row" ? root.children.filter((n) => n.size?.px).map((n) => n.id) : []) : [local(from)]) run("layout.resize", { id, weight: 1 });
   const across = globalThis.__sheetWidth;
   run("layout.resize", { id: local(mine), px: Math.round(Math.min(shared("review.width") ?? 620, across ? across * 0.65 : Infinity)) });
 
@@ -56,15 +58,29 @@ export async function openPane(tab, cx) {
       if (!was?.children || now?.children?.length !== was.children.length) return;
       was.children.forEach((n, i) => { run("layout.resize", { id: now.children[i].id, weight: n.size?.weight ?? 1 }); weigh(n, now.children[i]); });
     };
-    const now = await tree(tab), others = now.children.filter((n) => n.id !== local(mine));
-    weigh(root.type === "row" ? root : { children: [{ ...root, size: { weight: 1 } }] }, { children: others });
+    const now = await tree(tab), beside = now.children.filter((n) => n.id !== local(mine));
+    weigh(root.type === "row" ? root : { children: [{ ...root, size: { weight: 1 } }] }, { children: beside });
   }
-  if (focused()?.tab === tab) await enter(mine, first?.pane?.pane ?? from, cx);
+  if (focused()?.tab === tab) await enter(mine, cx);
 }
 
-/** Moves into the pane from one left of it. Herdr returns the keyboard after a popup only to a mod that pane.go went into. */
-export async function enter(mine, from, cx) {
-  if (focused()?.pane === mine) run("pane.focus", { pane: from });
-  for (let i = 0; i < 9; i++) { await cx.sleep(20); if (focused()?.pane === mine) return; run("pane.go", { direction: "right" }); }
-  run("pane.focus", { pane: mine });
+/** After a review pane closed: one that traded places with it was left its fixed width, and fills the rest again. */
+export async function unfix(tab, cx) {
+  await cx.sleep(600);
+  const root = paneOf(tab) ? null : await tree(tab).catch(() => null);
+  for (const n of !root ? [] : root.children ?? [root]) if (n.size?.px) run("layout.resize", { id: n.id, weight: 1 });
+}
+
+/** Focuses the pane, stepping out of it and back in: Herdr returns the keyboard after a popup only to a mod that pane.go
+ *  went into. The pane can be anywhere in its tab, so each side is tried until one has a neighbor. */
+export async function enter(mine, cx) {
+  const there = () => focused()?.pane === mine;
+  if (!there()) { run("pane.focus", { pane: mine }); await cx.sleep(20); }
+  for (const [out, back] of [["left", "right"], ["right", "left"], ["up", "down"], ["down", "up"]]) {
+    run("pane.go", { direction: out }); await cx.sleep(20);
+    if (there()) continue;
+    run("pane.go", { direction: back }); await cx.sleep(20);
+    if (!there()) run("pane.focus", { pane: mine });
+    return;
+  }
 }

@@ -1,12 +1,12 @@
 // The always shown empty block: runs the `review.*` commands that open, switch and close a tab's pane.
 import { checking, closeOverlay, focused, nextCommand, openOverlay, panes, run } from "herdr";
-import { enter, openPane } from "./open.js";
+import { enter, openPane, unfix } from "./open.js";
 import { location, openFile, paneOf, setView, store, stored, viewOf } from "./repo.js";
 
 export class Host {
   constructor(cx) {
     if (checking()) return;
-    cx.timer.every(500, () => this.tidy());
+    cx.timer.every(500, (cx) => this.tidy(cx));
     cx.spawn(async (cx) => { for (;;) { const name = await nextCommand(); try { this.command(name, cx); } catch (e) { console.log(`review.${name}`, String(e), e.stack); } } });
   }
 
@@ -22,10 +22,12 @@ export class Host {
   }
 
   /** Closes a tab left with nothing but its review pane, as Herdr closes one whose last terminal ends. */
-  tidy() {
-    const all = panes(), alone = all.filter((p) => p.mod === "review" && !all.some((q) => q.tab === p.tab && q.pane !== p.pane)).map((p) => p.tab);
+  tidy(cx) {
+    const all = panes(), open = all.filter((p) => p.mod === "review").map((p) => p.tab), alone = all.filter((p) => p.mod === "review" && !all.some((q) => q.tab === p.tab && q.pane !== p.pane)).map((p) => p.tab);
     for (const tab of alone) if (this.alone?.includes(tab)) run("tab.close", { id: tab, confirmed: true });
     this.alone = alone;
+    for (const tab of this.had ?? []) if (!open.includes(tab) && all.some((p) => p.tab === tab)) cx.spawn((cx) => unfix(tab, cx));
+    this.had = open;
   }
 
   /** Behind a zoomed pane it isn't showing. */
@@ -41,7 +43,7 @@ export class Host {
     setView(tab, view);
     if (over) run("pane.zoom", { pane: over.pane });
     const pane = paneOf(tab);
-    if (pane) return void (focused().pane === pane.pane || cx.spawn((cx) => enter(pane.pane, null, cx)));
+    if (pane) return void (focused().pane === pane.pane || cx.spawn((cx) => enter(pane.pane, cx)));
     if (this.opening) return;
     this.opening = true;
     cx.spawn(async (cx) => { try { await openPane(tab, cx); } catch (e) { console.log("review: opening the pane", String(e), e.stack); } finally { this.opening = false; } });
