@@ -1,69 +1,52 @@
 // What the review views share: where the person is, git reads (git.pl, one process each) and their results.
 // Everything read stays in globalThis.__wranglerReview, so switching spaces, scopes or views draws at once from
 // the last read and refreshes behind it.
-import { agents, appHome, exec, focused, hc, layout, panes, readTextFile, run, spaces, watchFolder, window } from "herdr";
+import { agents, appHome, exec, focused, hc, panes, readTextFile, run, setShared, shared, spaces, watchFolder } from "herdr";
 import { dirtyRows, parse } from "./diff.js";
 
-export const store = globalThis.__wranglerReview ??= { states: new Map(), tops: new Map(), branches: new Map(), comments: new Map(), script: null, open: null, picks: 0 };
+export const store = globalThis.__wranglerReview ??= { states: new Map(), tops: new Map(), branches: new Map(), comments: new Map(), script: null, open: null };
 // A reload strands the reads under way.
 for (const s of store.states.values()) s.loading = s.freshening = 0;
 
-export const stored = (name, fallback) => { try { return JSON.parse(localStorage.getItem(name) ?? "null") ?? fallback; } catch { return fallback; } };
-export const keep = (name, value) => { try { localStorage.setItem(name, JSON.stringify(value)); } catch {} };
+/** Saved values, one object per name for every open copy: each writing back its own would undo the others'. */
+const kept = (store.kept ??= new Map());
+export const stored = (name, fallback) => {
+  if (!kept.has(name)) { let v = null; try { v = JSON.parse(localStorage.getItem(name) ?? "null"); } catch {} kept.set(name, v ?? fallback); }
+  return kept.get(name);
+};
+export const keep = (name, value) => { kept.set(name, value); try { localStorage.setItem(name, JSON.stringify(value)); } catch {} };
 
-/** The folder and machine of the pane the person works in. With the keyboard elsewhere (this panel, a mod's pane) it
- *  is the tab's last focused terminal, and only then its space's folder: that one can be another checkout. A worktree
- *  picked for that pane (`pin`) takes the folder's place, which is then `home`. */
-export function location() {
-  const space = spaces().find((s) => s.active), f = focused(), all = panes(), last = (store.last ??= new Map());
+/** Files and Changes are one pane per tab, showing one of the two: `review.views` says which, by tab, to every mod. */
+export const paneOf = (tab = focused()?.tab) => panes().find((p) => p.mod === "review" && p.tab === tab) ?? null;
+export const viewOf = (tab) => shared("review.views")?.[tab] ?? "files";
+export function setView(tab, view) {
+  const all = shared("review.views") ?? {}, live = new Set(spaces().flatMap((s) => s.tabs.map((t) => t.id)));
+  keep("last", view);
+  if (all[tab] !== view) setShared("review.views", { ...Object.fromEntries(Object.entries(all).filter(([id]) => live.has(id))), [tab]: view });
+}
+
+/** The tab's terminal the person works in: with the keyboard in a mod's pane, the last one that had it. */
+export function lastPane(tab = focused()?.tab) {
+  const f = focused(), all = panes().filter((p) => p.terminal), last = (store.last ??= new Map());
   const here = all.find((p) => p.pane === f?.pane && p.cwd);
   if (here) last.set(here.tab, here.pane);
-  const tab = all.filter((p) => p.tab === f?.tab && p.cwd), pane = here ?? tab.find((p) => p.pane === last.get(f?.tab)) ?? tab.find((p) => p.focused) ?? tab[0];
-  const block = f?.pane === null && f.terminal && f.cwd ? f : null;
+  const own = all.filter((p) => p.tab === tab && p.cwd);
+  return own.find((p) => p.pane === last.get(tab)) ?? own.find((p) => p.focused) ?? own[0] ?? null;
+}
+
+/** That terminal's folder and machine, and only without one its space's: that one can be another checkout. A worktree
+ *  picked for the terminal (`pin`) takes the folder's place, which is then `home`. */
+export function location(tab = focused()?.tab) {
+  const space = spaces().find((s) => s.tabs.some((t) => t.id === tab)) ?? spaces().find((s) => s.active), f = focused(), pane = lastPane(tab);
+  const block = f?.tab === tab && f?.pane === null && f.terminal && f.cwd ? f : null;
   const on = block?.terminal.includes("/") ? block.terminal.split("/")[0] : block ? null : space?.machine ?? null;
-  const cwd = block?.cwd ?? pane?.cwd ?? f?.cwd ?? space?.folder ?? null, key = pane?.pane ?? space?.id, pinned = store.pins?.get(key);
+  const cwd = block?.cwd ?? pane?.cwd ?? space?.folder ?? null, key = pane?.pane ?? space?.id, pinned = store.pins?.get(key);
   return pinned?.from === cwd ? { cwd: pinned.to, on, key, home: cwd } : { cwd, on, key, home: null };
 }
 /** Shows a worktree for the pane in place of its own folder, until it changes folder; or its own again (null). */
 export function pin(at, to) {
   const from = at.home ?? at.cwd, own = store.tops.get(`${at.on ?? ""}|${from}`) ?? from;
   if (to && to !== own) (store.pins ??= new Map()).set(at.key, { from, to }); else store.pins?.delete(at.key);
-}
-
-export const find = (node, id) => node?.id === id ? node : (node?.children ?? []).reduce((hit, child) => hit ?? find(child, id), null);
-
-/** Which mod has the keyboard, noted by its views while they do. The prefix popup reads it as it opens and hands that
- *  mod its pane keys (`<mod>.prefix:<action>`): by then the popup has the keyboard and Herdr only knows the pane. */
-const board = (globalThis.__keyboard ??= { mod: null, at: 0 });
-export const hold = () => { board.mod = "review"; board.at = performance.now(); };
-export const holds = () => board.mod === "review" && performance.now() - board.at < 400;
-
-/** Whether the panel has the whole sheet: the panes beside it are hidden. */
-export const zoomed = () => Boolean(find(layout(), "main")?.hidden);
-export const spot = () => { const f = focused(); return `${f?.space}|${f?.tab}|${f?.pane}`; };
-export function zoom(on = !zoomed()) {
-  const panel = find(layout(), "panel");
-  if (!panel || on === zoomed()) return;
-  if (on) {
-    if (panel.size?.px) keep("panelWidth", panel.size.px);
-    store.full = { spot: spot(), lost: 0 }; store.focus = { view: find(panel, "panel-body")?.active };
-    run("layout.resize", { id: "panel", weight: 1 }); run("layout.hide", { id: "main" });
-  } else {
-    store.full = null;
-    run("layout.show", { id: "main" }); run("layout.resize", { id: "panel", px: stored("panelWidth", 620) });
-  }
-}
-
-/** Whether a node of the layout is on screen: nothing above it hidden or behind another child of a stack. */
-export function visible(id) {
-  if (window()?.visible === false) return false;
-  const walk = (node) => {
-    if (node?.id === id) return [node];
-    for (const child of node?.children ?? []) { const path = walk(child); if (path) return [node, ...path]; }
-    return null;
-  };
-  const path = walk(layout());
-  return Boolean(path) && path.every((node, i) => !node.hidden && (node.type !== "stack" || node.active === path[i + 1]?.id));
 }
 
 /** Runs git.pl in a folder: its sections as { name: [fields, ...] }, plus `raw`. */
@@ -231,12 +214,12 @@ export async function loadBranches(at, drawn) {
 }
 export const branchesOf = (at) => store.branches.get(`${at.on ?? ""}|${at.cwd}`) ?? null;
 
-/** The agent comments go to: the focused pane's, else the tab's, else the space's. */
+/** The agent comments go to: the tab's last used pane's, else the tab's, else the space's. */
 export function target() {
   const f = focused();
   if (!f) return null;
-  const all = agents();
-  return all.find((a) => a.pane === f.pane || a.address === f.terminal || a.address === f.agent) ?? all.find((a) => a.tab === f.tab) ?? all.find((a) => a.space === f.space) ?? null;
+  const all = agents(), pane = lastPane(f.tab)?.pane;
+  return all.find((a) => a.pane === pane) ?? all.find((a) => a.tab === f.tab) ?? all.find((a) => a.space === f.space) ?? null;
 }
 
 export const commentsOf = (top) => { let list = store.comments.get(top); if (!list) store.comments.set(top, (list = [])); return list; };
@@ -257,34 +240,13 @@ export async function sendComments(top, about) {
   return `Sent ${lines.length === 1 ? "1 comment" : `${lines.length} comments`} to ${agent.title || agent.program.name}`;
 }
 
-/** Opens a file in the Files view ({ path: absolute, line? }) and shows the panel on it. */
-export function openFile(path, { line = null, on = null, diff = false } = {}) {
-  store.open = { path, line, on, diff, id: ++store.picks };
-  showPanel("files");
+/** Opens a file in the tab's Files view ({ path: absolute, line? }). */
+export function openFile(path, { line = null } = {}) {
+  store.open = { path, line, tab: focused()?.tab };
+  run("review.show:files");
 }
-/** Shows a changed file in the Changes view. */
-export function openChange(path) { store.change = { path, id: ++store.picks }; showPanel("changes"); }
-export function showPanel(child) {
-  store.focus = { view: child };
-  run("layout.select", { stack: "panel-body", child });
-  run("layout.show", { id: "panel" });
-}
-/** Gives a view the keyboard showPanel asked for, and again if a closing popup hands it to the pane right after. */
-function settle(name, view) {
-  const want = store.focus;
-  if (want?.view !== name || globalThis.__prefix?.open || store.picker || !visible(name)) return;
-  want.until ??= performance.now() + 350;
-  if (performance.now() > want.until) store.focus = null; else if (!view.keyboard()) view.focus();
-}
-/** Follows the keyboard in and out of a view, often: Herdr has no event for it. `lit` is what its outline shows. */
-export function beat(name, view, cx) {
-  const popup = globalThis.__prefix?.open;
-  settle(name, view);
-  if (popup) view.inside = false;
-  const on = view.keyboard();
-  if (on) hold();
-  if (!popup && on !== view.lit) { view.lit = on; cx.notify(); }
-}
+/** Shows a changed file in the tab's Changes view. */
+export function openChange(path) { store.change = { path, tab: focused()?.tab }; run("review.show:changes"); }
 
 const CACHE = "mods/review/.cache";
 /** Pictures by path, as files the app can draw; undefined while one is being copied in, null when it can't be. */

@@ -25,22 +25,21 @@ Glass: `"window_blur": true` and `"terminal_opacity": 0` on the root, and root `
 
 **Work column** (not resizable):
 
-1. **Tabs**, 46px: `my-tabs` (a clone of Herdr's `sheet-tabs`), drags the window. The active tab is filled with the sheet's color (read from the layout's `sheet`, else the panes' background) and curves into it; the `+` opens the new tab menu, Files and Changes on the right open the panel (remembered per space).
+1. **Tabs**, 46px: `my-tabs` (a clone of Herdr's `sheet-tabs`), drags the window. The active tab is filled with the sheet's color (read from the layout's `sheet`, else the panes' background) and curves into it; the `+` opens the new tab menu, Files and Changes on the right open those views in a pane of the tab.
 2. **Body**, a row: a hidden 8px left margin (shown while the sidebar is hidden), the sheet, an 8px right margin.
-   - **Sheet**: the glass `background` fill, radius 11, a 1px `border` divider before the panel.
+   - **Sheet**: the glass `background` fill, radius 11.
    - **Main**: the active tab. Panes have a 32px `my-pane` header (Herdr's `sheet-pane` header: program, folder · branch, hover buttons) with `program_background`, a clear 1px border, radius 11, 1px `accent` when focused and split (`focus_lone: false`), gap 1, `lone: true`.
-   - **Panel**, hidden, 620px (min 280, max 2400): a stack `panel-body` of two `review` blocks, `files` (`{view: "files"}`) and `changes` (`{view: "changes"}`), `changes` active. `my-tabs` finds them by those ids. The views draw the panes' frame themselves (1px, radius 11): `accent` while they have the keyboard, else `border` when Pane gaps makes cards, and no `accent` in full screen, like a lone pane. While the panel is open `review`'s host sets the pane frame's `focus_lone`, so a tab's only pane shows its focus line too.
 3. **Bottom margin**, 8px.
 4. **Status**, 32px (the footer's height, so the two rows line up), hidden: `workspace-status` (Settings > Look > Status bar).
 5. **Projects host**, 0px: draws nothing.
-6. **Review host**, 0px: `review` with `{view: "host"}`, draws nothing and runs the `review.*` commands while the panel is closed.
+6. **Review host**, 0px: `review` with `{view: "host"}`, draws nothing and runs the `review.*` commands.
 
 The root's `link_handlers` is `["review"]`.
 
 **Settings > Look** (the layout's `options`, saved in `settings.json` under `layouts.wrangler`):
 
 - **Glass** Solid / Frost / Glass / Clear: how much of the desktop shows through, in any theme (above).
-- **Pane gaps** Off / 4 / 8 / 12: Off is one sheet; a gap makes each pane and the panel its own rounded card (1px `border`, radius 11; the host moves the glass fill from the sheet to the cards).
+- **Pane gaps** Off / 4 / 8 / 12: Off is one sheet; a gap makes each pane its own rounded card (1px `border`, radius 11; the host moves the glass fill from the sheet to the cards).
 - **Sidebar button** Fold to rail / Hide.
 - **Space marks** Letter / Color.
 - **Helpers** Folded / Show: how an agent's Claude sub-agents start.
@@ -119,9 +118,7 @@ root row (background: chrome at the Glass alpha, colors {canvas, background: cle
    ├─ work-body    row, resizable false
    │  ├─ sheet-left-margin row 8px, hidden
    │  ├─ sheet     row, background (glass), radius 11, divider border
-   │  │  ├─ main   block  {tab: "active", pane: {header: my-pane 32 program_background; radius 11; gap 1; lone}}
-   │  │  └─ panel  column 620px, min 280, max 2400, hidden
-   │  │     └─ panel-body stack (files: review {view: "files"}, changes: review {view: "changes"}), active changes
+   │  │  └─ main   block  {tab: "active", pane: {header: my-pane 32 program_background; radius 11; gap 1; lone}}
    │  └─ sheet-right-margin row 8px
    ├─ work-bottom  row 8px
    ├─ status       block  workspace-status                 32px, hidden
@@ -137,8 +134,10 @@ link_handlers: review
 - `my-chrome`: a clone of shipped `workspace-chrome` 0.1.11: the brand row without its own background and without the picker button (the footer is now Herdr's `sheet-side` foot). Its sidebar button uses `sidebar.js` (Herdr's `sheet-tabs/sidebar.js`, copied), which reads the Sidebar button option. Icons still come from `mods/workspace-chrome/`, plus its own `filter.svg` (used by `my-agents`).
 - `my-spaces`: a clone of shipped `spaces` 0.1.10. Edits marked `// personal:`: the Space marks option, the header's find and `+` buttons, the machine grouping and worktree connectors described above, repo fold chips; right-click runs `projects.space-menu:<id>` (plus `|main` for a main checkout) for a git row, else `projects.row-menu:<id>`; plain spaces (no saved project at the main checkout, or holding the folder when not git) get a hollow avatar.
 - `my-agents`: a clone of shipped `agents` 0.1.7. Edits marked `// personal:`: agent cards (the session on top with the hover buttons, then project and state, then the branch line, the agent icon ending the last line), the header's switcher, sort and new agent buttons, right-click running `projects.agent-menu:<address>`, project rows for agents on other machines too (git run there) with a `server` icon after the name (tooltip "On <machine>") in place of the machine's name, the rail (compact rows) chosen by the sidebar's width (< 160px) like newer stock, not the `sidebar.collapsed` flag, its » button through the same `sidebar.js` as `my-chrome`, sub-agent folding by the Helpers option. Reads `data/projects/projects.json` every 30 s; `props.sortMenu` draws the sort popup.
-- `review`: the panel, the Open a file dialog and the file link handler. `props.view` picks `changes`, `files`, `pick` or `host`; `prefix.json` adds a Files group (`e`, `⇧E`, `v`, `⇧H`). Files:
-  - `host.js`: the commands, and the panel as a pane. Full screen hides `main` and gives `panel` a weight; the width before is kept in `localStorage`. It ends when the panel closes, another pane, tab or space is focused, or the views lose the keyboard for 0.8 s with no prefix or Open a file dialog open. Going left first runs `pane.go right` until it enters the panel, since Herdr starts from a mod only when it went in itself.
+- `review`: the Files and Changes pane, the Open a file dialog and the file link handler. `props.view` picks `pane`, `pick` or `host`; `prefix.json` adds a Files group (`e`, `⇧E`, `v`, `⇧H`). Files:
+  - `host.js`: the commands that open, switch and close the tab's pane (`{mod: "review", props: {view: "pane"}}`), and closing a tab left with nothing else.
+  - `pane.js`: that pane. It holds both views and draws the one `shared("review.views")[tab]` names; `my-tabs` and `my-pane` read the same. Its props are the same everywhere, since Herdr keeps one `localStorage` per set of props and drafts belong to every pane; the tab is taken while drawing. It gives the keyboard back to the part that had it. Herdr returns it after a popup only to a pane that `pane.go` went into, so a click steps out and in.
+  - `open.js`: opens it at the tab's right edge, 620px or the width last dragged, at most 65% of the tab. Where the edge is a stack, all but its first terminal are parked, the split made, and each kept back in its place with its weight.
   - `git.pl`: every read, one Perl process each (`changes`, `fresh` untracked, `patch`, `branches`, `switch`, `dirs`, `find`, `grep`, `touched` from Claude's newest transcript of the folder, `picture`). Output is `\x1e<name>\n` sections with NUL separated fields. Reads set `GIT_OPTIONAL_LOCKS=0`. A diff carries at most 4,000 lines a file and 2.5 MB in all; larger files load when asked.
   - `repo.js`: the store on `globalThis` (last reads per checkout and scope, so a view draws at once and refreshes behind), `location()` (the focused terminal's live folder, else the tab's last focused one, else the space's folder), `load`, watches, pictures.
   - `changes.js`: header (Uncommitted / Branch, +/−, unfold, whitespace, wrap, split, tree, full screen), a row with the branch, "vs", the base and the commit list, then one virtual list of all files with sticky file headers, a tree on the right (over the diff when narrow), comments and viewed marks (tied to a hash of the patch).
@@ -188,7 +187,7 @@ link_handlers: review
 ## Done when
 
 - `herdr-app check` passes for `projects`, `projects-ui`, `my-spaces`, `my-agents`, `my-tabs`, `my-pane`, `review`, `prefix`, and `layout.switch` to `wrangler` shows the sidebar, the tab joined to a rounded sheet, pane headers with folder · branch and no visible projects block.
-- With a pane in a linked worktree of the space's repo, Changes and Files show the worktree's branch and files, from its root and from a subfolder, and stay there when the panel takes the keyboard. Cmd-clicking `README.md:3` in a terminal opens it in Files at line 3.
+- With a pane in a linked worktree of the space's repo, Changes and Files show the worktree's branch and files, from its root and from a subfolder, and stay there when their pane takes the keyboard. Cmd-clicking `README.md:3` in a terminal opens it in Files at line 3.
 - Settings > Look shows Pane gaps, Sidebar button, Space marks, Helpers and Status bar for Wrangler; each changes the window at once (gaps turn panes into cards, Hide hides the sidebar with a restore button in the tab row, Color swaps letters for color squares, Status bar shows the row).
 - Spaces header `+` > Add current space as project in a repo adds it to `data/projects/projects.json` with `defaultBase` from `origin/HEAD`, and the project shows in the menu with a colored badge.
 - Splitting that space and running a program, then prefix `⇧S`, toasts "Saved layout to <name>"; closing the space and clicking the project rebuilds the same tabs, splits and program.

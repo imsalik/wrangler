@@ -57,9 +57,8 @@ Nothing is bound for you. Copy what you want from [`keys.json`](keys.json) into 
 | `ctrl-shift-g` | New agent |
 | `ctrl-shift-a` | agent switcher |
 | `ctrl-shift-enter` / `ctrl-shift-q` | in a peek: go to the agent / close the peek |
-| `cmd-e` / `cmd-shift-e` | Files / Changes (again closes the panel) |
+| `cmd-e` / `cmd-shift-e` | Files / Changes (again closes it) |
 | `cmd-o` | open a file |
-| `cmd-shift-enter` / `cmd-shift-w` / `cmd-alt-left` | full screen / close / go left, for a pane or the Files and Changes panel |
 | `ctrl-alt-a` | sends a real `ctrl-a` to the terminal |
 
 The prefix is whichever key you bind to `mod.open:prefix`. Leave it unbound (or don't copy `mods/prefix`) to go without. After the prefix:
@@ -73,7 +72,7 @@ The prefix is whichever key you bind to `mod.open:prefix`. Leave it unbound (or 
 | `g` | new worktree |
 | `⇧S` | save layout to the project |
 | `e` / `⇧E` / `v` | Files / Changes / open a file |
-| `h` `l` / `z` / `x` | move between panes and the Files and Changes panel / full screen / close |
+| `h` `l` / `z` / `x` | move between panes, Files and Changes included / full screen / close |
 
 Herdr's own commands are there too: tabs `c n p 1-9`, panes `; " hjkl z x`, spaces `o ⇧N ⇧W ⇧D`, and `?` for all keys.
 

@@ -104,9 +104,6 @@ const card = (t) => v_flex().rounded(10).border(1).border_color(t.border).bg(t.p
 
 export default class Prefix extends View {
   init(_props, cx) {
-    // A mod's view that had the keyboard until now gets it back, and the pane keys (`<mod>.prefix:<action>`).
-    const board = globalThis.__keyboard;
-    this.held = board && performance.now() - board.at < 400 ? board.mod : null;
     st.open = true;
     this.handle = cx.focus_handle();
     this.handle.focus();
@@ -115,13 +112,7 @@ export default class Prefix extends View {
     cx.spawn(async (cx) => { await load().catch(() => null); cx.notify(); });
   }
 
-  /** Also Herdr's last call to a closing view: a click or Esc hands the keyboard back. */
-  close() {
-    st.open = false;
-    if (this.held && !this.done) run(`${this.held}.prefix`);
-    this.done = true;
-    closeOverlay(props().overlay);
-  }
+  close() { st.open = false; closeOverlay(props().overlay); }
 
   /** Lines the side panel can show at once (the window's height less its frame). */
   room() { return Math.max(6, Math.floor(((this.h ?? st.h ?? 900) - 28 - 70) / LINE)); }
@@ -134,9 +125,6 @@ export default class Prefix extends View {
     const n = this.lines?.length ?? 0, half = Math.max(1, Math.floor(this.room() / 2));
     if (e.keystroke === "ctrl-d" || e.keystroke === "ctrl-u") return this.scroll(e.keystroke === "ctrl-d" ? half : -half, n), cx.notify();
     const action = st.map[e.keystroke] ?? (e.key_char ? st.map[e.key_char] : undefined);
-    this.done = Boolean(action);
-    if (this.held && action?.startsWith("pane.")) { this.close(); run(`${this.held}.prefix:${action}`); return; }
-    if (this.held && action) globalThis.__keyboard.at = performance.now();
     // A focusable mod under the popup takes focus back when it closes, so pane moves land first.
     if (action?.startsWith("pane.")) {
       dispatch(action);

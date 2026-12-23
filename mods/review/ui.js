@@ -1,8 +1,8 @@
 // Drawing pieces of the review views.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, Scrollbar } from "gpui-base";
-import { layoutOptions, settings, theme } from "herdr";
-import { pin, store, zoom, zoomed } from "./repo.js";
+import { settings, theme } from "herdr";
+import { pin } from "./repo.js";
 
 export const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 export const OWN = (name) => `mods/review/${name}.svg`;
@@ -140,21 +140,15 @@ export const dragging = (el, view, done) => el
     const { press, out } = view; view.press = view.out = null;
     if (view.drag) { view.drag = null; done(); cx.notify(); return; }
     if (out || view.keyboard()) return;
-    if (press && Math.abs(e.position.x - press.x) + Math.abs(e.position.y - press.y) < 4) view.focus(); else if (press || store.full) view.inside = true;
+    if (press && Math.abs(e.position.x - press.x) + Math.abs(e.position.y - press.y) < 4) view.focus(); else if (press) view.inside = true;
   });
 
-export const stretchButton = (t, id) => tool(t, id, OWN(zoomed() ? "shrink" : "expand"), zoomed() ? "Back beside the panes (f)" : "Full screen (f)", false, () => zoom());
+export const zoomButton = (t, host) => tool(t, "zoom", OWN(host.zoomed ? "shrink" : "expand"), host.zoomed ? "Back beside the panes (f)" : "Full screen (f)", false, () => host.zoom());
 
 /** Says the view shows another worktree than the pane's folder; a click goes back. */
 export const elsewhere = (t, at, text) => h_flex().id("elsewhere").flex_initial().min_w(0).max_w(260).h(20).px(6).gap(5).items_center().rounded(5).cursor_pointer().bg(t.ansi6 + "22").text_size(11).text_color(t.ansi6).hover((s) => s.bg(t.ansi6 + "3a"))
   .tooltip(`Showing ${at.cwd}\nBack to ${at.home} (Esc)`).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { pin(at, null); cx.notify(); })
   .child(div().min_w(0).truncate().child(text)).child(svg(ICON("x")).size(10).flex_none());
-
-/** The panes' frame on a view: `accent` while it has the keyboard beside them, else their line when they are cards. */
-export const outline = (t, view) => {
-  const lit = view.lit && !zoomed(), cards = (layoutOptions().pane_gaps ?? "off") !== "off";
-  return div().absolute().inset_0().when(lit || cards, (e) => e.rounded(11).border_1().border_color(lit ? t.accent : t.border));
-};
 
 export const empty = (t, icon, title, note) => v_flex().size_full().items_center().justify_center().gap(8).p(24)
   .child(svg(icon).size(26).text_color(t.dim)).child(div().text_size(13).text_color(t.muted).child(title))

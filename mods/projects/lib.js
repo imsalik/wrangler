@@ -284,6 +284,7 @@ function rel(root, cwd) {
 }
 
 async function leaf(content, ps, root) {
+  if (content?.mod === "review") return null;
   if (content?.mod) return { pane: { mod: content.mod, props: content.props ?? {} } };
   if (!content?.terminal) return null;
   const p = ps.find((x) => local(x.terminal ?? "") === content.terminal);

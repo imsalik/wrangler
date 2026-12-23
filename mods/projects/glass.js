@@ -30,8 +30,8 @@ export function applyGlass() {
   if (checking()) return;
   const root = layout(), opts = layoutOptions();
   const { pick, colors: t } = current();
-  const sheet = find(root, "sheet"), pane = find(root, "main")?.content?.pane, panel = find(root, "panel");
-  if (!sheet || !pane || !panel || !t?.chrome || !t?.background) return;
+  const sheet = find(root, "sheet"), pane = find(root, "main")?.content?.pane;
+  if (!sheet || !pane || !t?.chrome || !t?.background) return;
   const [win, seen] = MODES[opts.glass] ?? MODES.glass;
   const fill = hex(t.background, win >= 1 ? 1 : 1 - (1 - seen) / (1 - win));
   const cards = (opts.pane_gaps ?? "off") !== "off";
@@ -39,7 +39,6 @@ export function applyGlass() {
     [root, hex(t.chrome, win)],
     [sheet, cards ? null : fill],
     [pane, cards ? fill : null],
-    [panel, cards ? fill : null],
   ];
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   if (want.every(([node, v]) => (node.background ?? null) === v) && same(root.theme, pick)) return;

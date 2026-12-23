@@ -73,9 +73,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "radius": 11
           }
         },
         "8": {
@@ -95,9 +92,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "radius": 11
           }
         },
         "12": {
@@ -117,9 +111,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "radius": 11
           }
         }
       }
@@ -345,45 +336,6 @@
                       }
                     }
                   }
-                },
-                {
-                  "id": "panel",
-                  "type": "column",
-                  "hidden": true,
-                  "size": {
-                    "px": 620
-                  },
-                  "min": 280,
-                  "max": 2400,
-                  "children": [
-                    {
-                      "id": "panel-body",
-                      "type": "stack",
-                      "active": "changes",
-                      "children": [
-                        {
-                          "id": "files",
-                          "type": "block",
-                          "content": {
-                            "mod": "review",
-                            "props": {
-                              "view": "files"
-                            }
-                          }
-                        },
-                        {
-                          "id": "changes",
-                          "type": "block",
-                          "content": {
-                            "mod": "review",
-                            "props": {
-                              "view": "changes"
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
                 }
               ]
             },

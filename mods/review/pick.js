@@ -2,7 +2,7 @@
 // A trailing :12 opens at a line.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { closeOverlay, home, props, run, theme } from "herdr";
+import { closeOverlay, home, props, theme } from "herdr";
 import { load, openFile, read, stateOf, store } from "./repo.js";
 import { ICON, Rows, base, fileIcon, folder, hitsIn, letter, lit, mono, tone } from "./ui.js";
 
@@ -11,7 +11,7 @@ const place = (text, q) => { const i = text.toLowerCase().indexOf(q.toLowerCase(
 
 export class Pick {
   constructor(cx) {
-    this.at = props().at ?? {}; this.id = store.picker = props().overlay; this.held = props().held;
+    this.at = props().at ?? {}; this.id = store.picker = props().overlay;
     this.handle = cx.focus_handle(); this.rows = new Rows("pick-rows");
     this.query = props().query ?? ""; this.index = 0; this.touched = []; this.found = null; this.ver = 0;
     this.handle.focus();
@@ -26,7 +26,7 @@ export class Pick {
     });
     if (this.query) this.type(this.query, cx);
   }
-  gone() { if (store.picker === this.id) store.picker = null; if (this.held && !this.went) run("review.prefix"); }
+  gone() { if (store.picker === this.id) store.picker = null; }
   get top() { return store.tops.get(`${this.at.on ?? ""}|${this.at.cwd}`) ?? this.at.cwd; }
 
   type(text, cx) {
@@ -74,8 +74,8 @@ export class Pick {
   choose(x) {
     if (!x?.path) return;
     const line = x.line ?? (+(/:(\d+)$/.exec(this.query)?.[1] ?? 0) || null);
-    this.went = true; closeOverlay(this.id);
-    openFile(x.path[0] === "/" ? x.path : `${this.top}/${x.path}`, { line, on: this.at.on });
+    closeOverlay(this.id);
+    openFile(x.path[0] === "/" ? x.path : `${this.top}/${x.path}`, { line });
   }
 
   key(e, cx) {
