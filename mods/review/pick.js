@@ -2,7 +2,7 @@
 // A trailing :12 opens at a line.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { closeOverlay, home, props, theme } from "herdr";
+import { closeOverlay, home, props, run, theme } from "herdr";
 import { load, openFile, read, stateOf, store } from "./repo.js";
 import { ICON, Rows, base, fileIcon, folder, hitsIn, letter, lit, mono, tone } from "./ui.js";
 
@@ -11,7 +11,7 @@ const place = (text, q) => { const i = text.toLowerCase().indexOf(q.toLowerCase(
 
 export class Pick {
   constructor(cx) {
-    this.at = props().at ?? {}; this.id = store.picker = props().overlay;
+    this.at = props().at ?? {}; this.id = store.picker = props().overlay; this.held = props().held;
     this.handle = cx.focus_handle(); this.rows = new Rows("pick-rows");
     this.query = props().query ?? ""; this.index = 0; this.touched = []; this.found = null; this.ver = 0;
     this.handle.focus();
@@ -20,13 +20,13 @@ export class Pick {
       const again = () => { this.ver++; cx.notify(); };
       await Promise.all([
         load(this.at, { kind: "work" }, { drawn: again }).catch((e) => { this.error = String(e?.message ?? e); }),
-        read(this.at, "touched", "30").then((r) => { this.touched = (r.files?.[0]?.[0] ?? "").split("\n").filter(Boolean); }).catch(() => {}),
+        read({ ...this.at, cwd: this.at.home ?? this.at.cwd }, "touched", "30").then((r) => { this.touched = (r.files?.[0]?.[0] ?? "").split("\n").filter(Boolean); }).catch(() => {}),
       ]);
       again();
     });
     if (this.query) this.type(this.query, cx);
   }
-  gone() { if (store.picker === this.id) store.picker = null; }
+  gone() { if (store.picker === this.id) store.picker = null; if (this.held && !this.went) run("review.prefix"); }
   get top() { return store.tops.get(`${this.at.on ?? ""}|${this.at.cwd}`) ?? this.at.cwd; }
 
   type(text, cx) {
@@ -74,7 +74,7 @@ export class Pick {
   choose(x) {
     if (!x?.path) return;
     const line = x.line ?? (+(/:(\d+)$/.exec(this.query)?.[1] ?? 0) || null);
-    closeOverlay(this.id);
+    this.went = true; closeOverlay(this.id);
     openFile(x.path[0] === "/" ? x.path : `${this.top}/${x.path}`, { line, on: this.at.on });
   }
 

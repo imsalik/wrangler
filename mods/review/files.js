@@ -6,8 +6,8 @@ import { exec, nextCommand, readTextFile, run, settings, theme, window, writeTex
 import { Composer } from "./composer.js";
 import { lineDiff, tokensOf } from "./diff.js";
 import { breaks, wrap } from "./highlight.js";
-import { Watch, hash, keep, load, location, openChange, read, stateOf, store, stored, textAt, visible, pictures } from "./repo.js";
-import { ICON, OWN, Rows, base, dragging, empty, fileIcon, folder, hitsIn, letter, ink, lit, mono, painted, plural, segments, side, helpSheet, stretch, stretchButton, syntax, tone, tool } from "./ui.js";
+import { Watch, hash, keep, load, location, openChange, read, stateOf, store, stored, textAt, visible, pictures, beat, pin, zoom } from "./repo.js";
+import { ICON, OWN, Rows, base, dragging, empty, fileIcon, folder, hitsIn, letter, ink, lit, mono, painted, plural, segments, side, helpSheet, elsewhere, outline, stretchButton, syntax, tone, tool } from "./ui.js";
 import { colsOf, covers, lineEnd, lineStart, motion, placeAt, wordAt } from "./vim.js";
 
 const LINE = 20, FONT = 12.5, GUTTER = 58, PAD = 6, ROW = 26, TALL = 20000;
@@ -21,7 +21,7 @@ const HELP = [
   ["Move", [["h j k l", "cursor, with counts"], ["w b e", "words"], ["0 ^ $", "in the line"], ["{ }", "paragraphs"], ["gg ⇧G", "top, bottom, 12⇧G a line"], ["ctrl-d ctrl-u", "half a page"], ["zz", "center the line"], ["/", "find, then n ⇧N"]]],
   ["Select and comment", [["v ⇧V", "select letters, lines"], ["y yy", "copy the selection, line"], ["c", "comment"], ["⇧C", "pending comments"], ["s", "send them to the agent"]]],
   ["Changes and editing", [["n p", "next, previous change"], ["o", "what it was"], ["r", "put that back"], ["d", "its diff"], ["i", "edit, esc stops"], ["⌘S", "save"]]],
-  ["Files", [["t ⇧B", "open, close the tree"], ["tab", "between tree and code"], ["j k h l", "in the tree, ↵ opens"], ["space", "in the tree: look, stay"], ["[ ]", "tabs"], ["x", "close the tab"], ["m", "rendered or source"], ["⇧W f", "wrap, full width"], ["⇧Y", "copy the path"], ["q", "close the panel"]]],
+  ["Files", [["t ⇧B", "open, close the tree"], ["tab", "between tree and code"], ["j k h l", "in the tree, ↵ opens"], ["space", "in the tree: look, stay"], ["[ ]", "tabs"], ["x", "close the tab"], ["m", "rendered or source"], ["⇧W f", "wrap, full screen"], ["⇧Y", "copy the path"], ["q", "close the panel"]]],
 ];
 
 export class Files {
@@ -47,7 +47,8 @@ export class Files {
     else if (what === "line") this.toLine(+arg - 1, cx);
   }
 
-  focus() { if (visible("files")) { store.focus = null; (this.tab ? this.handle : this.treeHandle).focus(); } }
+  keyboard() { return this.handle.is_focused() || this.treeHandle.is_focused() || this.composer.typing || Boolean(this.file?.focused || this.inside); }
+  focus() { if (visible("files")) (this.tab ? this.handle : this.treeHandle).focus(); }
 
   // ---- where: a repo's tree, tabs and changes
 
@@ -64,6 +65,7 @@ export class Files {
 
   follow(cx) {
     const at = location();
+    if (this.at) Object.assign(this.at, { home: at.home, key: at.key });
     if (at.cwd !== this.at?.cwd || at.on !== this.at?.on) { this.at = at; this.watch.set(null, cx); this.query = ""; this.hits = null; this.finding = false; if (at.cwd) this.refresh(cx); }
     const want = store.open;
     if (want) { store.open = null; cx.spawn(async (cx) => this.openPath(want.path, want.line, cx)); }
@@ -76,7 +78,6 @@ export class Files {
 
   tick(cx) {
     if (!visible("files")) { this.away = true; return; }
-    if (store.focus === "files") this.focus();
     if ([this.rows, this.doc, this.tree].some((r) => r.moved())) cx.notify();
     const now = Date.now(), s = this.state;
     for (const r of this.roots.values()) for (const f of r.files.values()) if (f.draftAt && now >= f.draftAt) { f.draftAt = 0; this.draft(f); }
@@ -315,6 +316,7 @@ export class Files {
   /** Keeps the caret on screen: the editor is as tall as its text, so it can't scroll the view itself. */
   caret(cx) {
     const f = this.file;
+    beat("files", this, cx);
     if (!f?.focused || !f.asTall || f.mode !== "code" || window()?.active === false) return;
     const { end } = f.editor.selected_range();
     if (end === this.last) return;
@@ -485,6 +487,7 @@ export class Files {
   // ---- keys
 
   keyDown(e, cx) {
+    if (this.inside && !e.modifiers?.platform) { this.inside = false; this.focus(); }
     const f = this.file, k = e.keystroke, stop = () => { cx.stop_propagation?.(); cx.notify(); };
     if (this.help) { this.help = false; return stop(); }
     if (this.composer.key(e, cx)) return stop();
@@ -502,9 +505,9 @@ export class Files {
       j: () => by(60), down: () => by(60), k: () => by(-60), up: () => by(-60), "ctrl-d": () => by(half), "ctrl-u": () => by(-half), pagedown: () => by(2 * half - 40), pageup: () => by(40 - 2 * half), space: () => by(2 * half - 40),
       g: () => view.to(0, 1, "top"), "shift-g": () => view.to(view.scroll.content_size().height, 1, "top"),
       n: () => this.hop(1, cx), p: () => this.hop(-1, cx), i: () => this.setEdit(f, true, cx), c: () => this.comment(cx), s: () => this.composer.send(this.top, "my changes", cx),
-      m: () => f && f.kind !== "code" && this.setMode(f, f.mode === "view" ? "code" : "view", cx), "shift-w": () => this.setWrap(cx), t: () => this.treeKeys(!this.sideShown(), cx), "shift-b": () => this.treeKeys(!this.sideShown(), cx), tab: () => this.treeKeys(!this.treeHandle.is_focused(), cx, true), "shift-c": () => this.composer.list(this.top, cx), q: () => run("review.files"), f: () => stretch(),
+      m: () => f && f.kind !== "code" && this.setMode(f, f.mode === "view" ? "code" : "view", cx), "shift-w": () => this.setWrap(cx), t: () => this.treeKeys(!this.sideShown(), cx), "shift-b": () => this.treeKeys(!this.sideShown(), cx), tab: () => this.treeKeys(!this.treeHandle.is_focused(), cx, true), "shift-c": () => this.composer.list(this.top, cx), q: () => run("review.files"), f: () => zoom(),
       d: () => f && this.changes().has(f.path) && openChange(f.path), x: () => f && this.close(f.path, cx), "]": () => this.step(1, cx), "[": () => this.step(-1, cx), "/": () => this.find(cx), o: () => this.peekNear(cx), r: () => (f?.blocks[this.peek] ? this.revert(f, f.blocks[this.peek], cx) : false), "shift-y": () => { if (f) cx.write_to_clipboard(f.path); },
-      escape: () => { if (this.peek != null) this.peek = null; else if (this.seek) this.seek = this.flash = null; else return false; },
+      escape: () => { if (this.peek != null) this.peek = null; else if (this.seek) this.seek = this.flash = null; else if (this.at.home) pin(this.at, null); else return false; },
     }[k];
     if (!act || act() === false) return;
     stop();
@@ -627,6 +630,7 @@ export class Files {
           .child(fileIcon(tab.path, t, 13)).child(div().max_w(180).truncate().child(base(tab.path)))
           .child(div().id(`x-${tab.path}`).size(16).flex_none().flex().items_center().justify_center().rounded(4).text_color(f?.dirty ? t.working : t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { cx.stop_propagation(); this.close(tab.path, cx); }).child(f?.dirty ? div().size(7).rounded(4).bg(t.working) : svg(ICON("x")).size(10)));
       })).when(!root.tabs.length, (e) => e.child(div().pl(6).text_size(13).font_medium().child(this.top ? base(this.top) : "Files"))))
+      .when(Boolean(this.at?.home), (e) => e.child(elsewhere(t, this.at, this.state?.branch || base(this.at.cwd))))
       .when(root.tabs.length > 0, (e) => e.child(tool(t, "files-tree", OWN("tree"), "File tree (t or ⇧B)", this.sideShown(), (_e, cx) => this.setSide(!this.sideShown(), cx)))).child(stretchButton(t, "files-stretch"));
   }
 
@@ -721,32 +725,29 @@ export class Files {
       .when(more > 0, (e) => e.child(div().h(LINE).px(10).text_color(t.dim).child(`… ${plural(more, "more line")}`)));
   }
 
-  /** Markdown as a page: front matter as a code block, changed lines tinted. The Markdown view draws no pictures,
+  /** Markdown as a page: front matter as a code block. The Markdown view draws no pictures,
    *  so lines that only hold local ones split it. */
   page(t, f) {
-    if (f.page?.ver !== f.ver || f.page.text !== f.text) {
+    if (f.page?.text !== f.text) {
       const lines = f.text.split("\n"), parts = [], dir = folder(this.abs(f));
-      const changed = new Map(f.blocks.filter((b) => b.bN).slice(0, 200).flatMap((b) => Array.from({ length: b.bN }, (_, i) => [b.b + i, b.aN > 0])));
-      let part = null, at = 0, fence = null;
+      let part = null, fence = null;
       if (lines[0] === "---") { const end = lines.indexOf("---", 1); if (end > 0) { lines[0] = "```yaml"; lines[end] = "```"; } }
-      lines.forEach((line, i) => {
+      lines.forEach((line) => {
         const mark = /^\s*(```+|~~~+)/.exec(line)?.[1];
         if (mark) fence = fence ? (mark.startsWith(fence) ? null : fence) : mark;
         const srcs = fence || f.on ? [] : [...line.matchAll(/!\[[^\]]*\]\(<?([^)\s>]+)|<img\b[^>]*?\bsrc=["']([^"']+)/g)].map((m) => decodeURI(m[1] ?? m[2])).filter((src) => PICTURE.test(src) && !/^[a-z]+:/i.test(src));
         if (srcs.length && !line.replace(/!\[[^\]]*\]\([^)]*\)|<[^>]*>|\[(?=\s*!?\[?)|\]\([^)]*\)/g, "").trim()) { parts.push({ pics: srcs.map((src) => (src[0] === "/" ? src : `${dir}/${src.replace(/^\.\//, "")}`)) }); part = null; return; }
-        if (!part) { parts.push((part = { text: "", marks: [] })); at = 0; }
-        if (changed.has(i) && line) { const last = part.marks.at(-1), was = changed.get(i); if (last && last[1] === at - 1 && last[2] === was) last[1] = at + line.length; else part.marks.push([at, at + line.length, was]); }
-        part.text += line + "\n"; at += line.length + 1;
+        if (!part) { parts.push((part = { text: "" })); }
+        part.text += line + "\n";
       });
-      f.page = { ver: f.ver, text: f.text, parts };
+      f.page = { text: f.text, parts };
     }
     const body = f.page.parts.map((part, i) => {
       if (part.pics) return h_flex().flex_wrap().gap(8).py(10).children(pictures(part.pics, this.cx).map((src, k) => (src ? image(src).max_w_full() : div().text_size(12).text_color(t.dim).child(src === null ? `Picture not found: ${base(part.pics[k])}` : ""))));
-      let view = TextView.markdown(`md-${f.path}-${i}`, part.text).selectable(true).on_link_click((url, cx) => this.link(f, url, cx));
-      for (const [a, b, was] of part.marks) view = view.highlight_range(a, b, (was ? t.ansi3 : t.ansi2) + "2e");
+      const view = TextView.markdown(`md-${f.path}-${i}`, part.text).selectable(true).on_link_click((url, cx) => this.link(f, url, cx));
       return div().w_full().child(view);
     });
-    return this.doc.free(div().w_full().flex().justify_center().child(v_flex().w_full().max_w(820).px(28).pt(20).pb(80).font_family(settings().ui_font_family ?? "Inter").text_size(14).children(body)));
+    return this.doc.free(div().w_full().flex().justify_center().child(v_flex().w_full().max_w(1280).px(28).pt(20).pb(80).font_family(settings().ui_font_family ?? "Inter").text_size(14).children(body)));
   }
   link(f, url, cx) {
     if (/^[a-z]+:/i.test(url) && !url.startsWith("file:")) return void exec(window()?.platform === "macos" ? "open" : "xdg-open", [url]).catch(() => {});
@@ -792,6 +793,6 @@ export class Files {
       .on_size_change((size, cx) => { const w = size.width / settings().zoom; if (Math.abs(w - this.width) >= 1) { this.width = w; cx.notify(); } });
     return dragging(root, this, () => keep("sideWidth", this.sideW)).child(this.tabs(t)).child(body)
       .children([this.top ? this.composer.bar(t, this.top, "my changes", (c, cx) => { this.openPath(`${this.top}/${c.path}`, parseInt(c.lines, 10), cx); this.composer.open({ top: this.top, path: c.path, lines: c.lines, key: c.key }, cx, c); }) : null, this.help ? helpSheet(t, HELP, this.width > 700, (cx) => { this.help = false; cx.notify(); }) : null].filter(Boolean))
-      .child(div().absolute().top(-100).left(0).id("code-char").font_family(mono()).text_size(FONT).whitespace_nowrap().on_size_change((size, cx) => { const w = size.width / settings().zoom / 100; if (w > 3 && Math.abs(w - (this.char ?? 0)) > 0.01) { this.char = w; cx.notify(); } }).child("0".repeat(100)));
+      .child(div().absolute().top(-100).left(0).id("code-char").font_family(mono()).text_size(FONT).whitespace_nowrap().on_size_change((size, cx) => { const w = size.width / settings().zoom / 100; if (w > 3 && Math.abs(w - (this.char ?? 0)) > 0.01) { this.char = w; cx.notify(); } }).child("0".repeat(100))).child(outline(t, this));
   }
 }

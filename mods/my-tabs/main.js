@@ -247,7 +247,7 @@ export default class Tabs extends View {
         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
         .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-        .on_click((_e, cx) => this.choosePanel(space, on ? null : id, cx)).child(svg(icon).size(14)).when(panelLabels, el => el.child(label));
+        .on_click((_e, cx) => { this.choosePanel(space, on ? null : id, cx); if (!on) run(`review.show:${id}`); }).child(svg(icon).size(14)).when(panelLabels, el => el.child(label));
     };
     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
     const captionSize = compact ? 20 : windows ? 28 : 22;

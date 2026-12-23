@@ -8,7 +8,10 @@
     "ctrl-shift-q": "projects.peek-close",
     "cmd-e": "review.files",
     "cmd-o": "review.pick",
-    "cmd-shift-e": "review.changes"
+    "cmd-shift-e": "review.changes",
+    "cmd-shift-enter": "review.zoom",
+    "cmd-shift-w": "review.close",
+    "cmd-alt-left": "review.left"
   },
   "terminal": {
     "ctrl-alt-a": "send:\u0001"

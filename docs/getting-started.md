@@ -97,7 +97,7 @@ Right-click an agent row to copy its branch or path, or to delete its worktree:
 
 ## 9. Prefix keys
 
-Press the prefix (`ctrl-a` in the suggested keys) and a panel lists every key you can press next:
+Press the prefix (`ctrl-a` in the suggested keys) and a panel shows every key you can press next, by group:
 
 ![Prefix panel listing tab, pane, space, app and project keys](images/prefix.png)
 

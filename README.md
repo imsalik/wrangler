@@ -59,6 +59,7 @@ Nothing is bound for you. Copy what you want from [`keys.json`](keys.json) into 
 | `ctrl-shift-enter` / `ctrl-shift-q` | in a peek: go to the agent / close the peek |
 | `cmd-e` / `cmd-shift-e` | Files / Changes (again closes the panel) |
 | `cmd-o` | open a file |
+| `cmd-shift-enter` / `cmd-shift-w` / `cmd-alt-left` | full screen / close / go left, for a pane or the Files and Changes panel |
 | `ctrl-alt-a` | sends a real `ctrl-a` to the terminal |
 
 The prefix is whichever key you bind to `mod.open:prefix`. Leave it unbound (or don't copy `mods/prefix`) to go without. After the prefix:
@@ -72,6 +73,7 @@ The prefix is whichever key you bind to `mod.open:prefix`. Leave it unbound (or 
 | `g` | new worktree |
 | `⇧S` | save layout to the project |
 | `e` / `⇧E` / `v` | Files / Changes / open a file |
+| `h` `l` / `z` / `x` | move between panes and the Files and Changes panel / full screen / close |
 
 Herdr's own commands are there too: tabs `c n p 1-9`, panes `; " hjkl z x`, spaces `o ⇧N ⇧W ⇧D`, and `?` for all keys.
 
@@ -81,7 +83,7 @@ Optional, in `~/.config/herdr-app/data/`:
 
 - `projects/projects.json`: your projects, plus `settings` for the worktree folder, temp branch prefix, remote and branch naming.
 - `projects/history-ignore`: folders whose Claude conversations never show in the history, one per line (`~` allowed).
-- `prefix/config.json`: the prefix panel (`"show": "side" | "top" | "hint" | "off"`), your own groups, rebinding keys.
+- `prefix/config.json`: the prefix panel (`"show": "bottom" | "top" | "side" | "hint" | "off"`), your own groups, rebinding keys.
 
 Everything is described in the **[reference](docs/reference.md)**, along with the keys of Files and Changes and every `projects.*` command.
 

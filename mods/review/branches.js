@@ -2,9 +2,9 @@
 // own handle and shows the typed text itself: an input would swallow the arrows and Esc.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { spaces, run } from "herdr";
-import { branchesOf, loadBranches, read } from "./repo.js";
-import { Rows, ICON, ago, base, hitsIn, lit } from "./ui.js";
+import { spaces } from "herdr";
+import { branchesOf, loadBranches, pin, read } from "./repo.js";
+import { Rows, ICON, ago, hitsIn, lit } from "./ui.js";
 
 const ROW = 30, HEAD = 26, MAX = 400;
 
@@ -74,12 +74,8 @@ export class Branches {
     if (this.mode === "base") { this.done(cx); return this.pickBase(branch.name === branchesOf(this.at)?.default ? null : branch.name, cx); }
     const data = branchesOf(this.at);
     if (branch.name === data.current) return this.done(cx);
-    // Checked out in another worktree: go there instead, git can't check it out twice.
-    if (branch.worktree) {
-      const space = spaces().find((s) => s.folder === branch.worktree && (s.machine ?? null) === (this.at.on ?? null));
-      if (space) run("space.select", { id: space.id }); else run("space.new", { name: base(branch.worktree), folder: branch.worktree, ...(this.at.on ? { machine: this.at.on } : {}) });
-      return this.done(cx);
-    }
+    // Checked out in another worktree: show that one, git can't check it out twice.
+    if (branch.worktree) { pin(this.at, branch.worktree); return this.done(cx); }
     const busy = spaces().find((s) => s.active)?.status === "working";
     if (busy && this.sure !== branch.name) { this.sure = branch.name; return cx.notify(); }
     this.busy = branch.name; this.error = null; cx.notify();

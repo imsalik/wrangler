@@ -6,8 +6,8 @@ import { Branches } from "./branches.js";
 import { Composer } from "./composer.js";
 import { split, tokensOf } from "./diff.js";
 import { breaks, wrap } from "./highlight.js";
-import { Watch, branchesOf, commentsOf, keep, load, loadPatch, location, newSide, openFile, stateOf, store, stored, visible, pictures } from "./repo.js";
-import { ICON, OWN, Rows, STATUS, ago, base, counts, dragging, empty, fileIcon, folder, ink, letter, mono, painted, plural, segments, side, helpSheet, stretch, stretchButton, tone, tool } from "./ui.js";
+import { Watch, branchesOf, commentsOf, keep, load, loadPatch, location, newSide, openFile, stateOf, store, stored, visible, pictures, beat, pin, zoom } from "./repo.js";
+import { ICON, OWN, Rows, STATUS, ago, base, counts, dragging, empty, fileIcon, folder, ink, letter, mono, painted, plural, segments, side, helpSheet, elsewhere, outline, stretchButton, tone, tool } from "./ui.js";
 
 const LINE = 20, FONT = 12.5, HEAD = 34, GAP = 26, NUM = 38, BIG = 800, ROWS = 12000;
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i;
@@ -18,7 +18,7 @@ const HELP = [
   ["Move", [["j k", "line"], ["⇧J ⇧K", "stretch the selection"], ["n p", "next, previous file"], ["ctrl-d ctrl-u", "half a page"], ["g ⇧G", "top, bottom"]]],
   ["Review", [["c", "comment"], ["⇧C", "pending comments"], ["s", "send them to the agent"], ["v", "viewed, and on to the next"], ["x ⇧X", "fold the file, all files"], ["o", "open in Files"], ["y", "copy"]]],
   ["What it shows", [["tab", "Uncommitted or Branch"], ["b", "base branch"], ["⇧B", "switch branch"], ["l", "one commit"], ["r", "refresh"]]],
-  ["Look", [["t", "file tree"], ["/", "filter files"], ["u", "side by side"], ["w", "wrap"], ["i", "ignore whitespace"], ["f", "full width"], ["q", "close the panel"]]],
+  ["Look", [["t", "file tree"], ["/", "filter files"], ["u", "side by side"], ["w", "wrap"], ["i", "ignore whitespace"], ["f", "full screen"], ["q", "close the panel"]]],
 ];
 
 export class Changes {
@@ -35,11 +35,15 @@ export class Changes {
     this.watch = new Watch((_paths, cx) => { this.dirty ||= Date.now(); this.dirtyFresh = true; this.tick(cx); });
     this.gitWatch = new Watch((_paths, cx) => { this.dirty ||= Date.now(); this.tick(cx); });
     cx.timer.every(500, (cx) => this.tick(cx));
+    cx.timer.every(100, (cx) => beat("changes", this, cx));
     cx.spawn(async (cx) => { for (;;) { const name = await nextCommand(); try { this.command(name, cx); } catch (e) { console.log(`review.${name}`, String(e), e.stack); } cx.notify(); } });
   }
 
+  keyboard() { return this.handle.is_focused() || this.composer.typing || Boolean(this.inside || (this.picking && this.picker.handle.is_focused())); }
+  focus() { if (visible("changes")) this.handle.focus(); }
+
   command(name, cx) {
-    if (name === "focus") { if (visible("changes")) { store.focus = null; this.handle.focus(); } return; }
+    if (name === "focus") return this.focus();
     const [what, ...rest] = name.split(":"), arg = rest.join(":");
     if (what === "scope") this.setScope(arg, cx);
     else if (what === "base" || what === "switch") this.pick(what, cx);
@@ -56,7 +60,6 @@ export class Changes {
   /** Rereads when something changed, spaced by how long the last read took; every 20 s otherwise. Nothing while off screen. */
   tick(cx) {
     if (!visible("changes")) { this.away = true; return; }
-    if (store.focus === "changes") { store.focus = null; this.handle.focus(); }
     if (this.rows.moved()) cx.notify();
     const s = this.state, now = Date.now();
     if (!s || s.loading) return;
@@ -83,6 +86,7 @@ export class Changes {
   /** The state drawn now; a new folder or scope draws its last read at once and rereads. */
   follow(cx) {
     const at = location();
+    if (this.at) Object.assign(this.at, { home: at.home, key: at.key });
     if (at.cwd !== this.at?.cwd || at.on !== this.at?.on) { this.at = at; this.sha = null; this.log = []; this.shownBase = null; if (this.scope === "commit") this.scope = "branch"; this.watch.set(null, cx); this.gitWatch.set(null, cx); }
     const s = stateOf(this.at, this.spec());
     if (s.key !== this.key) {
@@ -298,12 +302,12 @@ export class Changes {
       g: () => { this.rows.to(0, 1, "top"); this.sel = null; }, "shift-g": () => this.rows.to(this.total, 1, "top"),
       c: () => this.comment(cx), enter: () => { const f = cur(); if (f && !this.sel) this.fold(f, cx); else this.comment(cx); }, y: () => this.copy(cx), s: () => this.composer.send(this.top, this.about(), cx),
       v: () => { const f = cur(); if (f) { this.view(f, cx); this.step(1, cx); } }, x: () => { const f = cur(); if (f) this.fold(f, cx); }, "shift-x": () => this.foldAll(cx),
-      o: () => { const f = cur(); if (f && f.status !== "D") this.openHere(f.path, cx); }, f: () => stretch(),
+      o: () => { const f = cur(); if (f && f.status !== "D") this.openHere(f.path, cx); }, f: () => zoom(),
       t: () => this.setSide(!this.sideShown(), cx), "/": () => { this.setSide(true, cx); this.filtering = true; this.filter = ""; },
       w: () => this.set("wrap", !this.wrap, cx), u: () => this.set("split", !this.split, cx), i: () => this.set("ws", !this.ws, cx),
       b: () => this.pick("base", cx), "shift-b": () => this.pick("switch", cx), tab: () => this.setScope(this.scope === "work" ? "branch" : "work", cx), r: () => { this.dirtyFresh = true; this.refresh(cx); },
       l: () => { if (this.scope === "work") return false; this.commits = !this.commits; this.picking = null; this.commitAt = Math.max(0, (this.log ?? []).findIndex((c) => c.sha === this.sha) + 1); }, "shift-c": () => this.composer.list(this.top, cx), q: () => run("review.changes"),
-      escape: () => { if (this.commits) this.commits = false; else if (this.filter) this.filter = ""; else if (this.sel) this.sel = null; else return false; },
+      escape: () => { if (this.commits) this.commits = false; else if (this.filter) this.filter = ""; else if (this.sel) this.sel = null; else if (this.at.home) pin(this.at, null); else return false; },
     }[e.keystroke];
     if (!act || act() === false) return;
     cx.stop_propagation?.(); cx.notify();
@@ -451,6 +455,7 @@ export class Changes {
     return h_flex().h(32).flex_none().px(8).gap(4).items_center().border_b(1).border_color(t.border).text_size(12).text_color(t.dim)
       .child(picker("switch", chip("switch", ICON("branch"), s.branch || s.detached || "…", `${this.top}\nSwitch branch (⇧B)`, this.picking === "switch", (cx) => (this.picking === "switch" ? this.picker.done(cx) : this.pick("switch", cx)))))
       .when(branch, (e) => e.child(div().flex_none().px(2).child("vs")).child(picker("base", chip("base", null, s.base ?? this.bases[this.top] ?? s.defaultBase ?? this.shownBase ?? "pick a branch", "Compare with another branch (b)", this.picking === "base", (cx) => (this.picking === "base" ? this.picker.done(cx) : this.pick("base", cx))))))
+      .when(Boolean(this.at.home), (e) => e.child(elsewhere(t, this.at, "worktree")))
       .child(div().flex_1())
       .when(branch, (e) => e.child(Popup.new("pick-commit", chip("commits", OWN("commit"), commit ? commit[3] : plural(list.length, "commit"), "Show one commit (l)", this.commits, (cx) => { this.commits = !this.commits; this.commitAt = Math.max(0, list.findIndex((c) => c.sha === this.sha) + 1); this.picking = null; cx.notify(); })).anchor("top_right").when(Boolean(this.commits), (e) => e.content(this.commitList(t, list)))))
       .when(!branch, (e) => e.child(div().flex_none().child(s.loaded ? plural(s.files.length, "file") : "")))
@@ -501,7 +506,8 @@ export class Changes {
             .child(drawn)
             .when(Boolean(head) && this.rows.from > (head?.y ?? 0) + 1, (e) => e.child(div().absolute().top(0).left(0).right(0).child(this.fileHead(head.file, t, true)))))
           .when(sideOn, (e) => e.child(side(t, this, "side-resize", this.sidebar(t, false)))))
-      .children([this.composer.on && !this.composer.on.path ? div().p(8).child(this.composer.draw(t)) : null, this.composer.bar(t, this.top, this.about(), (c, cx) => this.showComment(c, cx)), this.help ? helpSheet(t, HELP, this.width > 700, (cx) => { this.help = false; cx.notify(); }) : null].filter(Boolean));
+      .children([this.composer.on && !this.composer.on.path ? div().p(8).child(this.composer.draw(t)) : null, this.composer.bar(t, this.top, this.about(), (c, cx) => this.showComment(c, cx)), this.help ? helpSheet(t, HELP, this.width > 700, (cx) => { this.help = false; cx.notify(); }) : null].filter(Boolean))
+      .child(outline(t, this));
   }
   /** The file the top of the screen is in. */
   topFile(list, y = this.rows.offset) { let i = list.length ? this.rows.at(list, y) : -1; while (i >= 0 && list[i].type !== "file") i--; return list[i] ?? null; }

@@ -1,8 +1,8 @@
-{
-  "title": "Review",
-  "items": [
-    { "show": "e", "label": "Files", "run": "review.files" },
-    { "show": "⇧E", "label": "Changes", "bind": { "shift-e": "review.changes" } },
-    { "show": "v", "label": "Open a file", "run": "review.pick" }
-  ]
-}
+[
+  { "title": "Files", "order": 20, "items": [
+    {"show": "e", "label": "Files", "run": "review.files"},
+    {"show": "⇧E", "label": "Changes", "bind": {"shift-e": "review.changes"}},
+    {"show": "v", "label": "Open a file", "bind": {"v": "review.pick", "space": "review.pick"}},
+    {"show": "⇧H", "label": "Last shown", "bind": {"shift-h": "review.panel"}}
+  ] }
+]

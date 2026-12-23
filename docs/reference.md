@@ -76,7 +76,7 @@ The prefix opens on whatever key you bind to `mod.open:prefix`. The next key run
 
 ```json
 {
-  "show": "side",
+  "show": "bottom",
   "defaults": true,
   "groups": [{ "title": "Git", "after": "Panes", "items": [{ "show": "⇧G", "label": "lazygit", "bind": { "shift-g": "mod.open:popup-lazygit" } }] }],
   "mods": { "projects": { "shift-a": null, "a": "projects.compose" } }
@@ -85,7 +85,7 @@ The prefix opens on whatever key you bind to `mod.open:prefix`. The next key run
 
 | Field | What it does |
 |---|---|
-| `show` | `side` (panel bottom right, default), `top` (wide grid at the top), `hint` (a small tag with your prefix key) or `off` (nothing shown; keys still work). |
+| `show` | `bottom` (every group in columns at the bottom, default), `top` (the same at the top), `side` (one long list, bottom right), `hint` (a small tag with your prefix key) or `off` (nothing shown; keys still work). |
 | `defaults` | `false` drops Herdr's command groups ([`mods/prefix/defaults.json`](../mods/prefix/defaults.json)). |
 | `groups` | Your own groups. A group with an existing title replaces it (empty `items` hides it). A new one goes after the group named in `after`, else last. |
 | `mods` | Per mod folder: rebind (`"a": "projects.compose"` moves that action to `a`) or hide (`null`) that mod's prefix keys. |
@@ -103,7 +103,9 @@ Any installed mod can add a group with `mods/<name>/prefix.json` (wrangler's is 
 ] }
 ```
 
-`show` is the keycap text, `bind` maps keys to `keys.json` actions, a lone `run` binds `show` itself.
+`show` is the keycap text (a space makes two caps), `bind` maps keys to `keys.json` actions, a lone `run` binds `show` itself. Groups go by `order`, lowest first (default 50). A file can also be a list of groups.
+
+A mod whose view takes the keyboard can have the pane keys too: while it does, it sets `globalThis.__keyboard` to `{ mod, at: performance.now() }`, and gets `<mod>.prefix:<action>` for a `pane.*` key, or `<mod>.prefix` when the prefix was dismissed.
 
 ## Files and Changes
 
@@ -112,10 +114,14 @@ Both show the folder of the focused pane (its live folder, so a pane that moves 
 | Command | Does |
 |---|---|
 | `review.files`, `review.changes` | Opens that view, or closes the panel when it is showing. |
+| `review.panel` | The same for whichever of the two was open last. |
+| `review.zoom`, `review.close`, `review.left` | Full screen, close, or go to the pane on the left when the panel has the keyboard; else `pane.zoom`, `pane.close`, `pane.go`. |
 | `review.pick[:text]` | The Open a file dialog. |
 | `review.open:{"path": "/a/b.py", "line": 12}` | Opens a file in Files at a line. |
 
 Press `?` in either view for its keys.
+
+The panel takes the prefix's pane keys like a pane: `h` goes to the pane beside it and `l` comes back, `z` gives it the full screen, `x` closes it. Esc after the prefix keeps the keyboard there. Full screen ends when another pane or tab is chosen.
 
 **Changes**
 
@@ -130,10 +136,10 @@ Press `?` in either view for its keys.
 | `tab`, `b`, `⇧B` | Uncommitted or Branch; pick the base; switch branch |
 | `l` | List the branch's commits to show one (`j` `k`, enter) |
 | `u`, `w`, `i` | Side by side; wrap; ignore whitespace |
-| `t`, `/`, `f`, `r` | File tree; filter files; full width; refresh |
+| `t`, `/`, `f`, `r` | File tree; filter files; full screen; refresh |
 | `q` | Close the panel, back to the terminal |
 
-A branch switch is a plain `git switch`: when git refuses (uncommitted changes in the way, or the branch is open in another worktree) its message shows and nothing changes.
+A branch switch is a plain `git switch`: when git refuses (uncommitted changes in the way) its message shows and nothing changes. Picking a branch marked **worktree** shows that worktree instead, in both views, until you click its label (or press `esc`) or the pane changes folder. Comments sent from there name the worktree.
 
 **Files**
 
@@ -148,12 +154,12 @@ A branch switch is a plain `git switch`: when git refuses (uncommitted changes i
 | `t` or `⇧B`, `tab` | Open or close the tree; move between tree and code |
 | `[` `]`, `x` | Previous, next tab; close it |
 | `d`, `m` | The file in Changes; rendered or source, for Markdown |
-| `⇧W`, `f`, `⇧Y`, `cmd-f` | Wrap; full width; copy the path; find |
+| `⇧W`, `f`, `⇧Y`, `cmd-f` | Wrap; full screen; copy the path; find |
 | `q` | Close the panel, back to the terminal |
 
 In the tree: `j` `k` move, `l` `h` open and close folders, enter opens a file, `space` shows it and stays in the tree, `/` searches all files. Pending comments: `j` `k`, enter edits, `x` removes.
 
-Changed lines are colored against the same base Changes shows. A single click in the tree opens a preview tab that the next click reuses.
+Changed lines are colored against the same base Changes shows. Rendered Markdown shows no colors: `m` switches to its source for them. A single click in the tree opens a preview tab that the next click reuses.
 
 **File links.** A cmd-click (ctrl-click on Linux) on a path or `file://` link opens the file in Files at its line: `src/a.py:12`, `#L12` and `vscode://file/...` links work. Folders, missing files, HTML, PDFs, archives, office files, audio and video open in their usual app.
 
